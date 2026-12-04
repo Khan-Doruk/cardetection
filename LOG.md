@@ -75,3 +75,17 @@ Findings:
 - **Class imbalance turned out not to matter:** motorcycle recall is 0.96–0.99 in every run, with or without balancing. Motorcycles look very different from the other classes.
 - **Remaining errors** are mostly car ↔ pickup and van → car, partly label noise (minivans appear in both car and work_van).
 - **Next:** combine the winners (lr 0.03 + weight decay 5e-3, ± batch 64), train longer, apply the same idea to MobileNetV3, then repeat the final candidates with different seeds before using the test set once.
+
+## 2026-12-04 — Round C: combining the winners
+
+| Run | Settings | Val acc | Val macro-F1 | Train–val gap | Min |
+|---|---|---|---|---|---|
+| C1 | ResNet-18, SGD lr 0.03 + wd 5e-3 | 0.934 | 0.941 | 0.041 | 3.7 |
+| C2 | C1 + batch 64 | 0.925 | 0.933 | 0.034 | 6.0 |
+| C3 | C1, 30 epochs | 0.936 | 0.942 | 0.051 | 7.3 |
+| C4 | MobileNetV3, AdamW lr 1e-3, wd 0.05 | 0.943 | 0.950 | 0.055 | 10.2 |
+
+- **Combining lr 0.03 and wd 5e-3 made it worse** (0.941 vs 0.948 and 0.951 alone). With SGD the per-step weight shrinkage is lr × wd: A3 5e-6, B03 1.5e-5, B10 5e-5, C1 1.5e-4. Both winners raised the same product, and combining them over-regularizes: the train–val gap shrinks but validation drops. Batch 64 (more steps) pushes further the same way (C2, 0.933).
+- Training 30 epochs instead of 15 did not help (C3).
+- Stronger weight decay for MobileNetV3: 0.950 vs 0.948 (within noise).
+- **Final candidates:** B10 (ResNet-18, SGD lr 0.01, wd 5e-3) and C4 (MobileNetV3, AdamW lr 1e-3, wd 0.05). Next: 2 more seeds each, choose by mean validation macro-F1, then evaluate the chosen model on the test set once.
