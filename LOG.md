@@ -14,3 +14,13 @@ Newest entries at the bottom. Each entry: what was done, what was decided, and w
 - **Final classes (6):** Car, Pickup truck, Van (= work_van), Large truck (= single_unit + articulated), Bus, Motorcycle. Bicycle was dropped to match the project's class list.
 - **Imbalance:** motorcycle has 1,982 images vs 260,518 cars. Plan: cap large classes when building splits, then compare class-weighted loss vs oversampling as a tuning experiment.
 - **To check:** the dataset README does not define its classes; look at samples to see whether passenger minivans and SUVs are labeled car.
+
+## 2026-12-04 — Splits, pipeline, baseline
+
+- **Extraction verified:** every image listed in `gt_train.csv` for the six classes is on disk.
+- **Splits** (`src/prepare_data.py --cap 12000`, seed 488): each class capped at 12,000, then split 80/10/10. Train 46,385 · val 5,796 · test 5,796. Per class (train/val/test): car 9600/1200/1200 · pickup 9600/1200/1200 · van 7745/967/967 · large truck 9600/1200/1200 · bus 8254/1031/1031 · motorcycle 1586/198/198.
+- **Image sizes** (2,000 sampled): median 144×102 px (10th–90th percentile: 74–357 wide, 53–247 high). Training size chosen: 128×128, padded to square first so long buses and trucks are not cut off (`src/build_cache.py`, 18 s for all 58k images).
+- **Sample check:** images are low-resolution traffic-camera crops. Passenger minivans appear under both car and work_van, so some car↔van confusion is label noise in the dataset, not only model error.
+- **Training script** `src/train.py`: small CNN / ResNet-18 / MobileNetV3; options for pretrained, frozen backbone, optimizer, learning rate, weight decay, cosine schedule, augmentation (flip, shift/scale, brightness/contrast on the GPU), class balancing, dropout, input size. Mixed precision (bf16). Reports validation only; the test set is used once for final models (`--test`), as the L5 slides recommend.
+- **A1 baseline, small CNN** (4 conv-ReLU-pool blocks + 2 FC layers, 2.34M parameters, Adam lr 1e-3, cosine, augmentation on, 15 epochs): **val accuracy 0.898, macro-F1 0.908**, motorcycle recall 0.944, best epoch 12, 10 s/epoch, 2.6 min. From epoch ~10 training accuracy keeps rising (0.96) while validation stays ~0.90: the start of overfitting, so regularization is worth tuning.
+- **Started:** architecture comparison A2–A5 (ResNet-18 from scratch, pretrained fine-tuned, pretrained frozen, MobileNetV3 pretrained).

@@ -1,0 +1,2 @@
+name,model,pretrained,freeze,opt,lr,wd,sched,aug,balance,dropout,size,bs,epochs,best_epoch,val_acc,val_macro_f1,motorcycle_recall,minutes,test_acc,test_macro_f1
+A1_baseline_smallcnn,smallcnn,False,False,adam,0.001,0.0,cosine,basic,none,0.0,128,128,15,12,0.8977,0.9077,0.9444,2.63,,
