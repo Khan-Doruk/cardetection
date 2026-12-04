@@ -24,3 +24,22 @@ Newest entries at the bottom. Each entry: what was done, what was decided, and w
 - **Training script** `src/train.py`: small CNN / ResNet-18 / MobileNetV3; options for pretrained, frozen backbone, optimizer, learning rate, weight decay, cosine schedule, augmentation (flip, shift/scale, brightness/contrast on the GPU), class balancing, dropout, input size. Mixed precision (bf16). Reports validation only; the test set is used once for final models (`--test`), as the L5 slides recommend.
 - **A1 baseline, small CNN** (4 conv-ReLU-pool blocks + 2 FC layers, 2.34M parameters, Adam lr 1e-3, cosine, augmentation on, 15 epochs): **val accuracy 0.898, macro-F1 0.908**, motorcycle recall 0.944, best epoch 12, 10 s/epoch, 2.6 min. From epoch ~10 training accuracy keeps rising (0.96) while validation stays ~0.90: the start of overfitting, so regularization is worth tuning.
 - **Started:** architecture comparison A2–A5 (ResNet-18 from scratch, pretrained fine-tuned, pretrained frozen, MobileNetV3 pretrained).
+
+## 2026-12-04 — Architecture comparison (A1–A5)
+
+All runs: 15 epochs, batch 128, cosine schedule with 1-epoch warmup, augmentation on, 128×128 input, single seed, validation set of 5,796 images.
+
+| Run | Model | Params | Setup | Val acc | Val macro-F1 | Motorcycle recall | Min |
+|---|---|---|---|---|---|---|---|
+| A1 | Small CNN | 2.34M | Adam 1e-3 | 0.898 | 0.908 | 0.944 | 2.6 |
+| A2 | ResNet-18, from scratch | 11.18M | SGD 0.05, wd 5e-4 | 0.915 | 0.921 | 0.949 | 3.4 |
+| A3 | ResNet-18, ImageNet, fine-tune all | 11.18M | SGD 0.01, wd 5e-4 | 0.932 | 0.941 | 0.990 | 3.5 |
+| A4 | ResNet-18, ImageNet, frozen (last layer only) | 3,078 trainable | Adam 1e-3 | 0.638 | 0.660 | 0.753 | 1.5 |
+| A5 | MobileNetV3-Large, ImageNet, fine-tune all | 4.21M | AdamW 1e-3, wd 1e-4 | 0.941 | 0.948 | 0.990 | 8.1 |
+
+- Pretraining helps: A3 beats A2 by ~1.8 points (note A2 used the higher learning rate usual for training from scratch, so settings differ).
+- Frozen ImageNet features fail on low-resolution traffic-camera crops (A4, 0.64): matches the L5 transfer-learning table, "very different dataset → fine-tune all layers".
+- MobileNetV3 is best and the natural choice for an edge device, but trains slower per epoch on this GPU (~30 s vs 13 s) because its depthwise convolutions are inefficient on GPUs.
+- Single seed; differences below ~1 point (A3 vs A5) may be noise.
+- A3 and A5 reach 99%+ training accuracy vs 93–94% validation: overfitting, so regularization is part of the tuning round.
+- **Next:** tuning round B on pretrained ResNet-18 (fastest good model), changing one setting at a time from the A3 setup.

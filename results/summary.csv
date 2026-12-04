@@ -1,2 +1,6 @@
 name,model,pretrained,freeze,opt,lr,wd,sched,aug,balance,dropout,size,bs,epochs,best_epoch,val_acc,val_macro_f1,motorcycle_recall,minutes,test_acc,test_macro_f1
 A1_baseline_smallcnn,smallcnn,False,False,adam,0.001,0.0,cosine,basic,none,0.0,128,128,15,12,0.8977,0.9077,0.9444,2.63,,
+A2_resnet18_scratch,resnet18,False,False,sgd,0.05,0.0005,cosine,basic,none,0.0,128,128,15,14,0.9146,0.9212,0.9495,3.4,,
+A3_resnet18_pretrained_finetune,resnet18,True,False,sgd,0.01,0.0005,cosine,basic,none,0.0,128,128,15,14,0.9324,0.9406,0.9899,3.46,,
+A4_resnet18_pretrained_frozen,resnet18,True,True,adam,0.001,0.0,cosine,basic,none,0.0,128,128,15,9,0.6384,0.6601,0.7525,1.51,,
+A5_mobilenetv3_pretrained,mobilenetv3,True,False,adamw,0.001,0.0001,cosine,basic,none,0.0,128,128,15,14,0.9408,0.948,0.9899,8.13,,
