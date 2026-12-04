@@ -43,3 +43,35 @@ All runs: 15 epochs, batch 128, cosine schedule with 1-epoch warmup, augmentatio
 - Single seed; differences below ~1 point (A3 vs A5) may be noise.
 - A3 and A5 reach 99%+ training accuracy vs 93–94% validation: overfitting, so regularization is part of the tuning round.
 - **Next:** tuning round B on pretrained ResNet-18 (fastest good model), changing one setting at a time from the A3 setup.
+
+## 2026-12-04 — Tuning round B (one change at a time from A3)
+
+Base: ResNet-18, ImageNet weights, fine-tune all, SGD lr 0.01, weight decay 5e-4, cosine, batch 128, augmentation on, 128×128, 15 epochs (A3: val macro-F1 0.941). Each run changes one setting. Single seed, so differences under ~0.01 may be noise.
+
+| Run | Change | Val acc | Val macro-F1 | vs A3 | Car recall | Van recall | Motorcycle recall | Train–val gap |
+|---|---|---|---|---|---|---|---|---|
+| B01 | lr 0.001 | 0.902 | 0.910 | −0.031 | 0.850 | 0.859 | 0.960 | 0.044 |
+| B02 | lr 0.003 | 0.922 | 0.930 | −0.011 | 0.874 | 0.886 | 0.985 | 0.061 |
+| B03 | **lr 0.03** | 0.941 | **0.948** | **+0.007** | 0.910 | 0.929 | 0.980 | 0.052 |
+| B04 | Adam lr 1e-4 | 0.931 | 0.939 | −0.002 | 0.897 | 0.899 | 0.985 | 0.064 |
+| B05 | AdamW lr 1e-4, wd 0.05 | 0.931 | 0.939 | −0.001 | 0.900 | 0.896 | 0.985 | 0.064 |
+| B06 | no LR schedule | 0.921 | 0.930 | −0.011 | 0.887 | 0.880 | 0.980 | 0.051 |
+| B07 | dropout 0.3 | 0.935 | 0.943 | +0.002 | 0.907 | 0.906 | 0.985 | 0.055 |
+| B08 | dropout 0.5 | 0.935 | 0.941 | +0.001 | 0.900 | 0.910 | 0.985 | 0.054 |
+| B09 | weight decay 0 | 0.933 | 0.940 | −0.000 | 0.896 | 0.912 | 0.980 | 0.059 |
+| B10 | **weight decay 5e-3** | 0.945 | **0.951** | **+0.010** | 0.918 | 0.927 | 0.985 | 0.046 |
+| B11 | no augmentation | 0.934 | 0.942 | +0.001 | 0.910 | 0.917 | 0.975 | 0.068 |
+| B12 | class-weighted loss | 0.936 | 0.943 | +0.003 | 0.902 | 0.914 | 0.990 | 0.056 |
+| B13 | oversampling | 0.933 | 0.941 | +0.000 | 0.897 | 0.910 | 0.990 | 0.058 |
+| B14 | batch 64 | 0.940 | 0.947 | +0.006 | 0.922 | 0.915 | 0.990 | 0.052 |
+| B15 | batch 256 | 0.928 | 0.936 | −0.005 | 0.869 | 0.901 | 0.980 | 0.064 |
+| B16 | input 64×64 | 0.923 | 0.931 | −0.010 | 0.877 | 0.892 | 0.960 | 0.063 |
+| B17 | input 96×96 | 0.930 | 0.937 | −0.004 | 0.897 | 0.906 | 0.975 | 0.062 |
+
+Findings:
+- **Helped:** stronger weight decay (+0.010, and the smallest train–val gap of the good runs), higher learning rate 0.03 (+0.007), batch 64 (+0.006; with the same lr this also means more, noisier updates per epoch).
+- **Hurt:** learning rate too low (−0.031, still improving at epoch 15), no LR schedule (−0.011), smaller inputs (64: −0.010, 96: −0.004), batch 256 (−0.005).
+- **No clear effect (within noise):** dropout, Adam/AdamW vs SGD, class balancing, augmentation. Augmentation did not raise validation scores but did shrink the train–val gap slightly (0.061 vs 0.068).
+- **Class imbalance turned out not to matter:** motorcycle recall is 0.96–0.99 in every run, with or without balancing. Motorcycles look very different from the other classes.
+- **Remaining errors** are mostly car ↔ pickup and van → car, partly label noise (minivans appear in both car and work_van).
+- **Next:** combine the winners (lr 0.03 + weight decay 5e-3, ± batch 64), train longer, apply the same idea to MobileNetV3, then repeat the final candidates with different seeds before using the test set once.
