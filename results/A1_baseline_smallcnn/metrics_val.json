@@ -92,9 +92,9 @@
     ]
   ],
   "speed": {
-    "gpu_ms_per_image_batch1": 1.99,
-    "gpu_images_per_sec_batch64": 4541,
-    "cpu_ms_per_image_batch1": 7.5
+    "gpu_ms_per_image_batch1": 1.08,
+    "gpu_images_per_sec_batch64": 16465,
+    "cpu_ms_per_image_batch1": 3.5
   },
   "params": 2339782
 }

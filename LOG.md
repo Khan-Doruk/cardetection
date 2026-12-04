@@ -89,3 +89,39 @@ Findings:
 - Training 30 epochs instead of 15 did not help (C3).
 - Stronger weight decay for MobileNetV3: 0.950 vs 0.948 (within noise).
 - **Final candidates:** B10 (ResNet-18, SGD lr 0.01, wd 5e-3) and C4 (MobileNetV3, AdamW lr 1e-3, wd 0.05). Next: 2 more seeds each, choose by mean validation macro-F1, then evaluate the chosen model on the test set once.
+
+## 2026-12-04 — Seeds, final choice, test set
+
+**Seed repeats** (same settings, seeds 0/1/2; validation macro-F1):
+
+| Setup | Seed 0 | Seed 1 | Seed 2 | Mean ± sd |
+|---|---|---|---|---|
+| ResNet-18, SGD lr 0.01, wd 5e-3 (B10 / D_r18) | 0.951 | 0.948 | 0.951 | **0.950 ± 0.001** |
+| MobileNetV3, AdamW lr 1e-3, wd 0.05 (C4 / D_mnv3) | 0.950 | 0.950 | 0.946 | 0.949 ± 0.003 |
+
+The two are tied (difference smaller than the seed spread). **Final model: ResNet-18**: slightly higher, more consistent across seeds, 2.5× faster to train. Chosen on validation only, before looking at the test set.
+
+**Inference speed** (`src/evaluate.py`, GPU idle, bf16 on GPU, fp32 on CPU, 128×128 input):
+
+| Model | Params | GPU, 1 image | GPU, batch 64 | CPU (i9-14900HX), 1 image |
+|---|---|---|---|---|
+| Small CNN | 2.34M | 1.1 ms | 16,465 img/s | 3.5 ms |
+| ResNet-18 | 11.18M | 3.5 ms | 15,887 img/s | 8.2 ms |
+| MobileNetV3 | 4.21M | 8.4 ms | 8,035 img/s | 12.5 ms |
+
+MobileNetV3 has the fewest parameters of the two good models but is slower on this laptop (depthwise convolutions run inefficiently on desktop GPUs and CPUs); on an edge accelerator this could differ and was not measured. All three are far faster than a gate camera needs.
+
+**Test set, used once, final model with all 3 seeds** (5,796 images):
+
+| Seed | Test acc | Test macro-F1 |
+|---|---|---|
+| 0 (B10) | 0.9453 | 0.9512 |
+| 1 | 0.9467 | 0.9522 |
+| 2 | 0.9493 | 0.9549 |
+| **Mean ± sd** | **0.947 ± 0.002** | **0.953 ± 0.002** |
+
+Per class (mean of 3 seeds): car recall 0.925 / precision 0.914 · pickup 0.946 / 0.924 · van 0.907 / 0.945 · large truck 0.970 / 0.970 · bus 0.978 / 0.982 · motorcycle 0.981 / 0.993.
+
+Test matches validation (0.950), so the tuning did not overfit the validation set. Weakest class: van (recall 0.91), mostly confused with car, partly because passenger minivans are labeled both ways in MIO-TCD.
+
+**Next:** test on our own NJIT photos (domain shift: phone photos vs traffic cameras), then the slides.

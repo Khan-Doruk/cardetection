@@ -50,6 +50,23 @@ C:\Users\doruk\.venvs\ece488\Scripts\python -m pip install torch==2.14.1 torchvi
 C:\Users\doruk\.venvs\ece488\Scripts\python -m pip install -r requirements.txt
 ```
 
-## Status
+## Results so far
 
-See [LOG.md](LOG.md).
+Final model: **ResNet-18, ImageNet-pretrained, fine-tuned** (SGD lr 0.01, weight decay 5e-3, cosine schedule, 15 epochs, 128×128).
+
+| | Accuracy | Macro-F1 |
+|---|---|---|
+| Baseline small CNN (validation) | 0.898 | 0.908 |
+| **Final model, test set (mean of 3 seeds)** | **0.947 ± 0.002** | **0.953 ± 0.002** |
+
+40 runs in total: architecture comparison, 17 one-change tuning runs, combinations and seed repeats. Every run, number and decision is in [LOG.md](LOG.md); per-run logs are in `results/`, figures in `results/figures/`.
+
+## How to reproduce
+
+```
+python src/prepare_data.py --cap 12000          # splits (seed 488)
+python src/build_cache.py --size 128            # 128x128 cache
+python src/train.py --name final --model resnet18 --pretrained --opt sgd --lr 0.01 --wd 5e-3 --epochs 15
+python src/evaluate.py --run final --split test
+python src/plots.py
+```

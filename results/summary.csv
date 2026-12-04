@@ -25,3 +25,7 @@ C1_r18_lr0.03_wd5e-3,resnet18,True,False,sgd,0.03,0.005,cosine,basic,none,0.0,12
 C2_r18_lr0.03_wd5e-3_bs64,resnet18,True,False,sgd,0.03,0.005,cosine,basic,none,0.0,128,64,15,15,0.9253,0.933,0.9747,6.03,,
 C3_r18_lr0.03_wd5e-3_30ep,resnet18,True,False,sgd,0.03,0.005,cosine,basic,none,0.0,128,128,30,29,0.9362,0.9424,0.9747,7.33,,
 C4_mnv3_wd0.05,mobilenetv3,True,False,adamw,0.001,0.05,cosine,basic,none,0.0,128,128,15,13,0.9427,0.9495,0.9899,10.17,,
+D_r18_wd5e-3_seed1,resnet18,True,False,sgd,0.01,0.005,cosine,basic,none,0.0,128,128,15,13,0.9417,0.9484,0.9899,4.65,,
+D_r18_wd5e-3_seed2,resnet18,True,False,sgd,0.01,0.005,cosine,basic,none,0.0,128,128,15,15,0.9446,0.9507,0.9848,4.12,,
+D_mnv3_wd0.05_seed1,mobilenetv3,True,False,adamw,0.001,0.05,cosine,basic,none,0.0,128,128,15,15,0.9438,0.9504,0.9899,10.53,,
+D_mnv3_wd0.05_seed2,mobilenetv3,True,False,adamw,0.001,0.05,cosine,basic,none,0.0,128,128,15,15,0.9393,0.9456,0.9899,10.14,,
