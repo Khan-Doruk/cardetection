@@ -1,0 +1,25 @@
+# Datasets and private photos never go to GitHub
+data/
+datasets/
+njit_photos/
+*.tar
+*.zip
+
+# Training outputs
+runs/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

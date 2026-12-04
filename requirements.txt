@@ -1,0 +1,5 @@
+# torch and torchvision come from the CUDA index; see README "Environment"
+numpy
+pillow
+matplotlib
+scikit-learn

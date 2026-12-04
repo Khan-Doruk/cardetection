@@ -1,0 +1,56 @@
+# Vehicle type recognition for NJIT parking entrances
+
+ECE 488 (Applied AI Algorithms and Systems, NJIT) course project.
+
+Part of the Octopark smart-parking idea ([NJITSMARTCAMPUS](https://github.com/anxious956/NJITSMARTCAMPUS)). A teammate works on license plates; this project recognizes **what kind of vehicle** is entering a lot, so the system can route it, for example motorcycles to motorcycle spaces and large trucks away from decks with a height limit.
+
+## The three questions the presentation must answer
+
+1. **Problem:** classify a vehicle seen by an entrance camera into one of the classes below.
+2. **Model architecture:** a small CNN baseline, then ResNet-18 transfer learning, then MobileNetV3 for edge speed.
+3. **Results:** tools and environment, and the effect of each tuning change.
+
+## Classes
+
+| Project class | MIO-TCD source classes |
+|---|---|
+| car | car |
+| pickup | pickup_truck |
+| van | work_van |
+| truck | single_unit_truck, articulated_truck |
+| bus | bus |
+| motorcycle | motorcycle |
+| bicycle | bicycle |
+
+MIO-TCD's pedestrian, non_motorized_vehicle and background classes are left out. The final list can still change; [LOG.md](LOG.md) records every decision.
+
+## Data
+
+| Source | What | Where it lives |
+|---|---|---|
+| [MIO-TCD classification set](https://tcd.miovision.com/challenge/dataset.html) | 648,959 labeled vehicle crops from traffic cameras in Canada and the US, 11 classes | local only: `C:\Users\doruk\datasets\mio-tcd` |
+| Our own NJIT photos (planned) | phone video at lot entrances, cropped per vehicle | local only, never committed |
+
+Datasets are not stored in this repo: they are large, and MIO-TCD's license (CC BY-NC-SA 4.0) allows non-commercial use with attribution. Please cite:
+
+> Z. Luo et al., "MIO-TCD: A New Benchmark Dataset for Vehicle Classification and Localization," *IEEE Transactions on Image Processing*, 2018.
+
+**Privacy:** NJIT photos stay on the laptop. Plates and faces are blurred in anything shown in slides.
+
+## Environment
+
+- Laptop: RTX 4070 Laptop GPU (8 GB), i9-14900HX, 32 GB RAM, Windows 11
+- Python 3.14 in a virtual environment at `C:\Users\doruk\.venvs\ece488`
+- PyTorch 2.14.1 + torchvision 0.29.1, CUDA 13.0 build
+
+Install:
+
+```
+python -m venv C:\Users\doruk\.venvs\ece488
+C:\Users\doruk\.venvs\ece488\Scripts\python -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
+C:\Users\doruk\.venvs\ece488\Scripts\python -m pip install -r requirements.txt
+```
+
+## Status
+
+See [LOG.md](LOG.md).
