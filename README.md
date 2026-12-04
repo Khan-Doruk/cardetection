@@ -59,7 +59,7 @@ Final model: **ResNet-18, ImageNet-pretrained, fine-tuned** (SGD lr 0.01, weight
 | Baseline small CNN (validation) | 0.898 | 0.908 |
 | **Final model, test set (mean of 3 seeds)** | **0.947 ± 0.002** | **0.953 ± 0.002** |
 
-40 runs in total: architecture comparison, 17 one-change tuning runs, combinations and seed repeats. Every run, number and decision is in [LOG.md](LOG.md); per-run logs are in `results/`, figures in `results/figures/`.
+30 runs in total: 5 architecture runs, 17 one-change tuning runs, 4 combination runs and 4 seed repeats. Every run, number and decision is in [LOG.md](LOG.md); per-run logs are in `results/`, figures in `results/figures/`.
 
 ## How to reproduce
 
