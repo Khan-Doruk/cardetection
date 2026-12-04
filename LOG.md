@@ -125,3 +125,12 @@ Per class (mean of 3 seeds): car recall 0.925 / precision 0.914 · pickup 0.946 
 Test matches validation (0.950), so the tuning did not overfit the validation set. Weakest class: van (recall 0.91), mostly confused with car, partly because passenger minivans are labeled both ways in MIO-TCD.
 
 **Next:** test on our own NJIT photos (domain shift: phone photos vs traffic cameras), then the slides.
+
+## 2026-12-04 — Presentation
+
+16-slide deck for the 10-minute talk in `presentation/`: open `index.html` in a browser (arrow keys or click to move, N for speaker notes, E to edit text, Ctrl+S to save edits, F for full screen). `vehicle-type-recognition-slides.pdf` is the same deck printed for Canvas.
+
+- Slides 2–5 answer Q1 (problem, task, data, preparation), 6–8 answer Q2 (three architectures, baseline layers, ResNet-18), 9–15 answer Q3 (tools, architecture comparison, 17 one-change runs, the combination lesson, seeds and speed, test results, errors), 16 sums up.
+- Charts are drawn in HTML from the numbers above, not pasted figures.
+- `src/slide_assets.py` exports the vehicle crops shown on slides 3 and 15: clear validation examples per class (random picks from the final model's 300 most confident correct answers), and the model's most confident test mistakes (seed-1 run).
+- PDF: headless Chrome `--print-to-pdf` of `index.html` served over http (one 1920×1080 page per slide).

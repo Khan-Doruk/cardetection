@@ -61,6 +61,10 @@ Final model: **ResNet-18, ImageNet-pretrained, fine-tuned** (SGD lr 0.01, weight
 
 30 runs in total: 5 architecture runs, 17 one-change tuning runs, 4 combination runs and 4 seed repeats. Every run, number and decision is in [LOG.md](LOG.md); per-run logs are in `results/`, figures in `results/figures/`.
 
+## Presentation
+
+`presentation/index.html` (open in a browser) and `presentation/vehicle-type-recognition-slides.pdf`.
+
 ## How to reproduce
 
 ```

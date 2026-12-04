@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle Type Recognition for NJIT Parking Entrances — ECE 488</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   === VIEWPORT BASE: fixed 1920x1080 stage, scaled whole ===
+   The stage never reflows: it is scaled uniformly to fit the
+   window and letterboxed. Slides switch with .active only.
+   ============================================================ */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111214; }
+.viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stage { width: 1920px; height: 1080px; flex: none; position: relative; overflow: hidden; transform-origin: center center; }
+.slide { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .45s ease, visibility 0s linear .45s; }
+.slide.active { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .45s ease, visibility 0s; }
+.notes { display: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ============================================================
+   === THEME: parking-garage wayfinding ===
+   asphalt, sign yellow, line paint; Barlow Condensed signage
+   ============================================================ */
+:root {
+  --asphalt: #1C1D1F; --asphalt2: #2A2B2E; --yellow: #FFC820; --paint: #EDEAE0;
+  --mist: #CFCBC0; --dim: #8E8B84; --blue: #1F4FA0; --neg: #E4572E; --exit: #1E8E3E; --line: #3A3B3F;
+}
+.slide { background: radial-gradient(ellipse at 72% 28%, var(--asphalt2) 0%, var(--asphalt) 62%); color: var(--paint); font-family: 'Barlow', sans-serif; }
+.cond { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+.abs { position: absolute; }
+p { margin: 0; }
+em { font-style: normal; color: var(--yellow); }
+
+/* === SHARED SLIDE CHROME: sign, headline frame, footer === */
+.sign { position: absolute; left: 120px; top: 80px; background: var(--yellow); color: #141414; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 22px 6px; border-radius: 6px; display: flex; gap: 18px; align-items: center; }
+.sign .arrow { font-size: 36px; line-height: 1; }
+.sign.exit { background: var(--exit); color: #F4F1E8; }
+.frame { position: absolute; left: 120px; top: 168px; width: 1680px; height: 800px; display: flex; flex-direction: column; gap: 44px; }
+.h { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; font-size: 96px; line-height: .92; letter-spacing: .005em; color: var(--paint); }
+.body { flex: 1; position: relative; min-height: 0; }
+.foot { position: absolute; left: 120px; bottom: 44px; width: 1680px; display: flex; justify-content: space-between; align-items: baseline; }
+.foot .src { font-size: 22px; color: var(--dim); }
+.bayno { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .16em; color: var(--dim); }
+.progress { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: var(--yellow); transition: width .4s ease; z-index: 5; }
+
+/* type helpers */
+.lead { font-size: 40px; line-height: 1.3; color: var(--mist); }
+.txt { font-size: 30px; line-height: 1.4; color: var(--mist); }
+.small { font-size: 24px; line-height: 1.35; color: var(--dim); }
+.label { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: 28px; color: var(--dim); }
+.big { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; line-height: .9; color: var(--yellow); }
+.row { display: flex; gap: 40px; }
+.col { display: flex; flex-direction: column; }
+
+/* painted parking bays (used on title, task and test slides) */
+.bays { display: grid; grid-template-columns: repeat(6, 1fr); }
+.bay { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding-bottom: 26px; }
+.bay::before { content: ""; position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; background: var(--paint); transform-origin: bottom; }
+.bay:last-child::after { content: ""; position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; background: var(--paint); transform-origin: bottom; }
+.bay .name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; letter-spacing: .1em; text-transform: uppercase; color: var(--paint); }
+.bay.hit .name { color: var(--yellow); }
+
+/* ============================================================
+   === MOTION: one staggered entrance per slide ===
+   Base rules are the final state, so print and reduced-motion
+   show the finished slide.
+   ============================================================ */
+@keyframes up { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes paint { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-60px) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.slide.active .reveal { animation: up .75s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+.slide.active .fadein { animation: fade .8s ease both; animation-delay: var(--d, 0s); }
+.slide.active .sign { animation: up .6s cubic-bezier(.2,.7,.2,1) both; }
+.slide.active .grow { transform-origin: left; animation: grow .9s cubic-bezier(.6,0,.2,1) both; animation-delay: var(--d, .3s); }
+.slide.active .bay::before, .slide.active .bay:last-child::after { animation: paint .7s cubic-bezier(.6,0,.2,1) both; animation-delay: var(--d, .3s); }
+.slide.active .drop { animation: drop .7s cubic-bezier(.2,.9,.3,1.15) both; animation-delay: .3s; }
+.slide.active .pop { animation: pop .6s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: var(--d, .4s); }
+
+/* ============================================================
+   === SLIDE 1: TITLE ===
+   ============================================================ */
+.hazard { left: 0; top: 0; width: 1920px; height: 30px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 26px, #141414 26px 52px); }
+.psign { left: 1650px; top: 104px; width: 150px; height: 150px; background: var(--blue); border: 6px solid var(--paint); border-radius: 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 128px; color: var(--paint); line-height: 1; }
+.t-title { left: 120px; top: 236px; width: 1520px; margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; font-size: 164px; line-height: .9; }
+.t-sub { left: 124px; top: 722px; width: 1680px; font-size: 36px; line-height: 1.35; color: var(--mist); }
+.t-by { left: 124px; top: 794px; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 28px; letter-spacing: .14em; color: var(--dim); font-weight: 500; }
+.t-bays { left: 0; top: 876px; width: 1920px; height: 204px; }
+
+/* === SLIDE 2: PROBLEM === */
+.routes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
+.route { border-left: 8px solid var(--paint); padding: 6px 0 6px 34px; display: flex; flex-direction: column; gap: 18px; }
+.route .who { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; font-size: 56px; line-height: .95; color: var(--yellow); }
+.route .what { font-size: 36px; line-height: 1.3; color: var(--paint); }
+.split-team { display: flex; gap: 0; border-top: 2px solid var(--line); padding-top: 34px; }
+.split-team div { flex: 1; display: flex; align-items: baseline; gap: 22px; }
+.split-team .label { font-size: 30px; }
+.split-team .lead { color: var(--paint); }
+
+/* === SLIDE 3: TASK === */
+.flow { display: flex; align-items: center; gap: 36px; height: 250px; }
+.det { position: relative; width: 230px; height: 230px; flex: none; }
+.det img { width: 230px; height: 230px; object-fit: cover; border-radius: 4px; display: block; }
+.det i { position: absolute; width: 44px; height: 44px; border: 5px solid var(--yellow); }
+.det .tl { left: -12px; top: -12px; border-right: none; border-bottom: none; }
+.det .tr { right: -12px; top: -12px; border-left: none; border-bottom: none; }
+.det .bl { left: -12px; bottom: -12px; border-right: none; border-top: none; }
+.det .br { right: -12px; bottom: -12px; border-left: none; border-top: none; }
+.arrow-big { font-family: 'Barlow Condensed', sans-serif; font-size: 90px; color: var(--dim); line-height: 1; }
+.modelbox { border: 4px solid var(--paint); border-radius: 10px; padding: 26px 40px; display: flex; flex-direction: column; gap: 6px; }
+.modelbox .nm { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 60px; line-height: 1; }
+.out-sign { background: var(--yellow); color: #141414; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 56px; text-transform: uppercase; padding: 14px 30px 10px; border-radius: 8px; letter-spacing: .03em; }
+.task-bays { margin-top: 60px; height: 250px; }
+.task-bays .pair { display: flex; gap: 10px; }
+.task-bays img { width: 118px; height: 118px; object-fit: cover; border-radius: 3px; display: block; }
+
+/* === SLIDE 4: DATA === */
+.data-grid { display: grid; grid-template-columns: 560px 1fr; gap: 80px; height: 100%; }
+.data-left { display: flex; flex-direction: column; gap: 30px; }
+.hbars { display: flex; flex-direction: column; gap: 20px; padding-top: 8px; }
+.hbar { display: grid; grid-template-columns: 230px 1fr; align-items: center; gap: 24px; }
+.hbar .nm { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; text-transform: uppercase; text-align: right; letter-spacing: .04em; }
+.hbar .track { display: flex; align-items: center; gap: 18px; }
+.hbar .fill { height: 48px; background: var(--paint); border-radius: 3px; }
+.hbar .val { font-family: 'Barlow Condensed', sans-serif; font-size: 34px; font-weight: 600; color: var(--mist); }
+.hbar.hot .nm, .hbar.hot .val { color: var(--yellow); }
+.hbar.hot .fill { background: var(--yellow); }
+.callout { border-left: 8px solid var(--yellow); padding: 4px 0 4px 26px; }
+
+/* === SLIDE 5: PREPARATION === */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+.step { border-top: 8px solid var(--paint); padding-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+.step .n { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; color: var(--yellow); line-height: 1; }
+.step .t { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 52px; text-transform: uppercase; line-height: 1; }
+.splitbar { display: flex; height: 110px; border-radius: 8px; overflow: hidden; margin-top: 70px; }
+.splitbar div { display: flex; flex-direction: column; justify-content: center; padding-left: 26px; }
+.splitbar .nm { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; text-transform: uppercase; line-height: 1; }
+.splitbar .ct { font-size: 26px; }
+.sb-train { width: 80%; background: var(--paint); color: #141414; }
+.sb-val { width: 10%; background: #6E6C66; color: var(--paint); }
+.sb-test { width: 10%; background: var(--yellow); color: #141414; }
+
+/* === SLIDE 6: THREE MODELS === */
+.models { display: grid; grid-template-columns: repeat(3, 1fr); height: 100%; }
+.model { position: relative; padding: 10px 48px 0; display: flex; flex-direction: column; gap: 14px; border-left: 8px solid var(--paint); }
+.model:last-child { border-right: 8px solid var(--paint); }
+.model .nm { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 60px; text-transform: uppercase; line-height: 1; }
+.model .params { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 150px; line-height: .9; color: var(--paint); margin-top: 18px; }
+.model.final .params { color: var(--yellow); }
+.model .pill { align-self: flex-start; background: var(--yellow); color: #141414; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .08em; text-transform: uppercase; padding: 4px 14px 2px; border-radius: 4px; }
+
+/* === SLIDE 7: BASELINE LAYERS === */
+.layers { display: flex; gap: 30px; align-items: flex-end; height: 330px; }
+.layer { width: 212px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.blk { border-radius: 6px; }
+.b-in { border: 4px dashed var(--paint); box-sizing: border-box; }
+.b-conv { background: var(--paint); }
+.b-fc { background: var(--yellow); }
+.layer .ln { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; text-transform: uppercase; text-align: center; line-height: 1.05; }
+.layer .ls { font-size: 24px; color: var(--dim); text-align: center; }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 56px; }
+.stat3 { border-left: 8px solid var(--paint); padding-left: 28px; display: flex; flex-direction: column; gap: 8px; }
+.stat3 .v { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 96px; line-height: .9; }
+.stat3.hot { border-color: var(--yellow); }
+.stat3.hot .v { color: var(--yellow); }
+
+/* === SLIDE 8: RESNET-18 === */
+.pipe { display: flex; align-items: stretch; gap: 0; }
+.pb { flex: 1; border: 3px solid var(--paint); border-radius: 8px; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.pb .a { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 34px; text-transform: uppercase; line-height: 1; }
+.pb .b { font-size: 22px; color: var(--dim); line-height: 1.2; }
+.pb.stage18 { background: rgba(237,234,224,.08); }
+.pb.new { border-color: var(--yellow); background: rgba(255,200,32,.12); }
+.pb.new .a { color: var(--yellow); }
+.pa { width: 34px; flex: none; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-size: 40px; color: var(--dim); }
+.brace { display: flex; margin-top: 16px; }
+.brace div { font-size: 24px; color: var(--dim); border-top: 3px solid var(--dim); padding-top: 10px; text-align: center; }
+.brace .ny { color: var(--yellow); border-color: var(--yellow); }
+.lower { display: grid; grid-template-columns: 760px 1fr; gap: 80px; margin-top: 52px; }
+.recipe { display: flex; flex-direction: column; gap: 14px; }
+.recipe div { display: grid; grid-template-columns: 230px 1fr; gap: 20px; align-items: baseline; border-bottom: 2px solid var(--line); padding-bottom: 12px; }
+.recipe .k { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+.recipe .v { font-size: 30px; color: var(--paint); }
+
+/* === SLIDE 9: TOOLS === */
+.tools { display: grid; grid-template-columns: 700px 1fr; gap: 90px; }
+.gpu { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 170px; line-height: .85; color: var(--yellow); }
+.chips { display: flex; flex-wrap: wrap; gap: 16px; }
+.chip { border: 3px solid var(--paint); border-radius: 40px; padding: 8px 24px 6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; letter-spacing: .03em; }
+.chip.y { border-color: var(--yellow); color: var(--yellow); }
+
+/* === SLIDE 10: ARCHITECTURE RESULTS === */
+.vchart { position: relative; }
+.vrow { display: grid; grid-template-columns: 420px 1000px 1fr; align-items: center; gap: 24px; height: 92px; }
+.vrow .nm { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.vrow .nm .a { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; text-transform: uppercase; line-height: 1; }
+.vrow .nm .b { font-size: 22px; color: var(--dim); }
+.vrow .tr { position: relative; height: 56px; }
+.vrow .fill { position: absolute; left: 0; top: 0; height: 56px; background: var(--paint); border-radius: 0 4px 4px 0; }
+.vrow .fill.y { background: var(--yellow); }
+.vrow .fill.n { background: var(--neg); }
+.vrow .v { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 48px; }
+.axis { position: absolute; left: 444px; top: 0; width: 1000px; bottom: 0; }
+.axis i { position: absolute; top: 0; bottom: 34px; width: 2px; background: var(--line); }
+.axis span { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 22px; color: var(--dim); }
+
+/* === SLIDE 11: TUNING (diverging bars) === */
+.dchart { position: relative; }
+.dband { position: absolute; top: 0; bottom: 0; left: 1084px; width: 122px; background: rgba(237,234,224,.09); }
+.dzero { position: absolute; top: 0; bottom: 0; left: 1144px; width: 3px; background: var(--paint); }
+.drow { position: relative; display: grid; grid-template-columns: 470px 900px 1fr; gap: 20px; align-items: center; height: 34px; }
+.drow .nm { text-align: right; font-size: 24px; color: var(--mist); }
+.drow .tr { position: relative; height: 34px; }
+.drow .bar { position: absolute; top: 6px; height: 22px; border-radius: 2px; }
+.drow .up { background: var(--yellow); }
+.drow .dn { background: var(--neg); }
+.drow .v { font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 600; color: var(--mist); }
+.drow.best .nm, .drow.best .v { color: var(--yellow); font-weight: 600; }
+
+/* === SLIDE 12: COMBINATION === */
+.mathrows { display: flex; flex-direction: column; gap: 6px; }
+.mrow { display: grid; grid-template-columns: 250px 170px 60px 220px 60px 300px 1fr; align-items: baseline; border-bottom: 2px solid var(--line); padding: 14px 0; }
+.mrow .k { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+.mrow .n { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 72px; line-height: 1; }
+.mrow .o { font-family: 'Barlow Condensed', sans-serif; font-size: 56px; color: var(--dim); text-align: center; }
+.mrow .r { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 56px; text-align: right; }
+.mrow.hdr { border-bottom: none; padding: 0; }
+.mrow.hdr span { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.mrow.best .n, .mrow.best .r { color: var(--yellow); }
+.mrow.bad .n.res, .mrow.bad .r { color: var(--neg); }
+
+/* === SLIDE 13: SEEDS AND SPEED === */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 100px; }
+.strip { position: relative; height: 64px; border-bottom: 2px solid var(--line); margin-top: 10px; }
+.strip .dot { position: absolute; top: 18px; width: 28px; height: 28px; border-radius: 50%; margin-left: -14px; background: var(--paint); }
+.strip .dot.y { background: var(--yellow); }
+.strip .mean { position: absolute; top: 6px; width: 4px; height: 52px; margin-left: -2px; background: var(--dim); }
+.mname { display: flex; justify-content: space-between; align-items: baseline; margin-top: 34px; }
+.mname .a { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 44px; text-transform: uppercase; }
+.mname .b { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 56px; }
+.ticks { position: relative; height: 30px; }
+.ticks span { position: absolute; transform: translateX(-50%); font-size: 22px; color: var(--dim); top: 6px; }
+.spd { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: center; margin-top: 18px; }
+.spd .a { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; text-transform: uppercase; text-align: right; }
+.spd .tr { display: flex; align-items: center; gap: 16px; }
+.spd .fill { height: 40px; border-radius: 0 3px 3px 0; background: var(--paint); }
+.spd .fill.y { background: var(--yellow); }
+.spd .v { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 700; }
+.verdict { display: inline-flex; gap: 18px; align-items: center; background: var(--yellow); color: #141414; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 44px; text-transform: uppercase; padding: 10px 30px 6px; border-radius: 8px; }
+
+/* === SLIDE 14: TEST === */
+.test-top { display: grid; grid-template-columns: 820px 1fr; gap: 60px; align-items: end; }
+.huge { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 250px; line-height: .8; color: var(--yellow); }
+.test-bays { height: 210px; margin-top: 56px; }
+.test-bays .rc { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 72px; line-height: 1; }
+.test-bays .bay.low .rc { color: var(--neg); }
+.test-bays .bay.top .rc { color: var(--yellow); }
+
+/* === SLIDE 15: MISTAKES === */
+.conf { display: flex; gap: 22px; }
+.conf .chip { font-size: 34px; }
+.mist { display: grid; grid-template-columns: repeat(6, 1fr); gap: 34px; margin-top: 48px; }
+.mcard { display: flex; flex-direction: column; gap: 10px; }
+.mcard img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; display: block; }
+.mcard .l { font-size: 24px; color: var(--mist); line-height: 1.3; }
+.mcard .l b { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin-right: 6px; }
+.mcard .p { color: var(--paint); }
+.mcard .why { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; text-transform: uppercase; color: var(--yellow); line-height: 1.05; }
+
+/* === SLIDE 16: EXIT === */
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 100px; }
+.qa { display: grid; grid-template-columns: 96px 1fr; gap: 20px; border-bottom: 2px solid var(--line); padding: 18px 0; align-items: baseline; }
+.qa .q { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 56px; color: var(--yellow); line-height: 1; }
+.qa .a { font-size: 30px; line-height: 1.35; color: var(--paint); }
+.next { display: flex; flex-direction: column; gap: 0; }
+.next div { display: grid; grid-template-columns: 70px 1fr; gap: 16px; border-bottom: 2px solid var(--line); padding: 18px 0; align-items: baseline; }
+.next .n { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; color: var(--dim); }
+.next .t { font-size: 30px; line-height: 1.35; color: var(--mist); }
+
+/* ============================================================
+   === PRESENTER UI: notes panel, edit mode ===
+   ============================================================ */
+#notesPanel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: rgba(17,18,20,.96); color: #E9E5DA; font: 18px/1.5 'Barlow', sans-serif; padding: 18px 28px; border-top: 3px solid var(--yellow); display: none; z-index: 20; }
+body.show-notes #notesPanel { display: block; }
+#editHot { position: fixed; left: 0; top: 0; width: 70px; height: 70px; z-index: 30; }
+#editBtn { position: fixed; left: 14px; top: 14px; z-index: 31; opacity: 0; pointer-events: none; transition: opacity .2s; background: var(--yellow); color: #141414; border: 0; border-radius: 6px; font: 700 16px 'Barlow Condensed', sans-serif; letter-spacing: .08em; padding: 8px 14px; cursor: pointer; text-transform: uppercase; }
+#editHot:hover + #editBtn, #editBtn:hover, body.editing #editBtn { opacity: 1; pointer-events: auto; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55); outline-offset: 4px; }
+
+/* ============================================================
+   === PRINT: one 1920x1080 page per slide, final states ===
+   ============================================================ */
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { height: auto; overflow: visible; background: none; }
+  .viewport { position: static; display: block; }
+  .stage { transform: none !important; width: auto; height: auto; overflow: visible; }
+  .slide { position: relative; width: 1920px; height: 1080px; visibility: visible; opacity: 1; break-after: page; page-break-after: always; overflow: hidden; transition: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .progress, #notesPanel, #editHot, #editBtn { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="viewport"><div class="stage" id="stage">
+
+<!-- =========================================================
+     SLIDE 1 — TITLE
+     ========================================================= -->
+<section class="slide active" data-title="Title">
+  <div class="abs hazard grow" style="--d:0s"></div>
+  <div class="sign"><span>ECE 488 · Course project</span><span class="arrow">→</span></div>
+  <div class="abs psign drop">P</div>
+  <h1 class="abs t-title reveal" style="--d:.25s">Vehicle type recognition at <em>NJIT</em> parking entrances</h1>
+  <p class="abs t-sub reveal" style="--d:.45s">A convolutional network that sorts every vehicle entering a lot into one of six classes.</p>
+  <p class="abs t-by reveal" style="--d:.55s">[Your name] · ECE 488 Applied AI Algorithms and Systems · Dr. Qing Liu · December 2026</p>
+  <div class="abs t-bays bays">
+    <div class="bay" style="--d:.5s"><span class="name">Car</span></div>
+    <div class="bay hit" style="--d:.6s"><span class="name">Pickup truck</span></div>
+    <div class="bay" style="--d:.7s"><span class="name">Van</span></div>
+    <div class="bay" style="--d:.8s"><span class="name">Large truck</span></div>
+    <div class="bay" style="--d:.9s"><span class="name">Bus</span></div>
+    <div class="bay" style="--d:1s"><span class="name">Motorcycle</span></div>
+  </div>
+  <aside class="notes">Hi, I’m [name]. Our group’s Octopark idea is a smart-parking system for NJIT. A teammate reads license plates; my part recognizes what type of vehicle is entering a lot. In ten minutes I’ll answer the three project questions: the problem, the model architecture, and the results, including tools and tuning.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 2 — Q1 PROBLEM
+     ========================================================= -->
+<section class="slide" data-title="Problem">
+  <div class="sign"><span>Level 1 · Q1 · The problem</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">What just <em>drove in?</em></h2>
+    <div class="body">
+      <div class="routes">
+        <div class="route reveal" style="--d:.25s"><span class="who">Motorcycle</span><p class="what">Send it to motorcycle spaces instead of a full car spot.</p></div>
+        <div class="route reveal" style="--d:.4s"><span class="who">Large truck · Bus</span><p class="what">Keep it out of parking decks with a height limit.</p></div>
+        <div class="route reveal" style="--d:.55s"><span class="who">Every vehicle</span><p class="what">Count live occupancy per lot, broken down by type.</p></div>
+      </div>
+      <div class="split-team reveal" style="--d:.75s; position:absolute; left:0; right:0; bottom:20px;">
+        <div><span class="label">Teammate</span><span class="lead">reads the license plate</span></div>
+        <div><span class="label" style="color:var(--yellow)">This project</span><span class="lead">names the vehicle type</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Octopark · smart-parking concept for NJIT</span><span class="bayno"></span></div>
+  <aside class="notes">Question 1: what problem am I solving? At a parking entrance, knowing the vehicle type lets the system route it: motorcycles to motorcycle spaces, large trucks and buses away from decks with a height limit, and it gives occupancy by type. My teammate reads the plate; my model adds the type to the same entry.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 3 — Q1 TASK
+     ========================================================= -->
+<section class="slide" data-title="Task">
+  <div class="sign"><span>Level 1 · Q1 · The task</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">One image in, <em>one of six</em> out</h2>
+    <div class="body">
+      <div class="flow">
+        <div class="det pop" style="--d:.25s"><img src="assets/samples/pickup_truck_3.png" alt="Camera crop of a dark pickup truck"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+        <span class="arrow-big reveal" style="--d:.4s">→</span>
+        <div class="modelbox reveal" style="--d:.5s"><span class="nm cond">CNN classifier</span><span class="small">128 × 128 pixels in, 6 probabilities out</span></div>
+        <span class="arrow-big reveal" style="--d:.6s">→</span>
+        <div class="out-sign pop" style="--d:.75s">Pickup truck</div>
+      </div>
+      <div class="bays task-bays">
+        <div class="bay" style="--d:.5s"><div class="pair"><img src="assets/samples/car_3.png" alt="Car"><img src="assets/samples/car_1.png" alt="Car"></div><span class="name">Car</span></div>
+        <div class="bay hit" style="--d:.6s"><div class="pair"><img src="assets/samples/pickup_truck_2.png" alt="Pickup truck"><img src="assets/samples/pickup_truck_0.png" alt="Pickup truck"></div><span class="name">Pickup truck</span></div>
+        <div class="bay" style="--d:.7s"><div class="pair"><img src="assets/samples/van_0.png" alt="Van"><img src="assets/samples/van_3.png" alt="Van"></div><span class="name">Van</span></div>
+        <div class="bay" style="--d:.8s"><div class="pair"><img src="assets/samples/large_truck_0.png" alt="Large truck"><img src="assets/samples/large_truck_2.png" alt="Large truck"></div><span class="name">Large truck</span></div>
+        <div class="bay" style="--d:.9s"><div class="pair"><img src="assets/samples/bus_2.png" alt="Bus"><img src="assets/samples/bus_3.png" alt="Bus"></div><span class="name">Bus</span></div>
+        <div class="bay" style="--d:1s"><div class="pair"><img src="assets/samples/motorcycle_0.png" alt="Motorcycle"><img src="assets/samples/motorcycle_2.png" alt="Motorcycle"></div><span class="name">Motorcycle</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Real examples from the validation set</span><span class="bayno"></span></div>
+  <aside class="notes">So the task is image classification. One cropped camera image of a vehicle goes in, resized to 128 by 128 pixels, and the network outputs a probability for each of six classes. These are real examples from my data, one pair per class: car, pickup, van, large truck, bus and motorcycle.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 4 — Q1 DATA
+     ========================================================= -->
+<section class="slide" data-title="Data">
+  <div class="sign"><span>Level 1 · Q1 · The data</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">The data: <em>MIO-TCD</em></h2>
+    <div class="body">
+      <div class="data-grid">
+        <div class="data-left">
+          <div class="reveal" style="--d:.2s"><div class="big" style="font-size:150px">648,959</div><p class="lead" style="margin-top:12px">labeled vehicle crops from traffic cameras in Canada and the US</p></div>
+          <p class="txt reveal" style="--d:.35s">11 classes in the dataset; I use 6. Large truck = single-unit + articulated truck. Bicycle, pedestrian and background are left out.</p>
+        </div>
+        <div class="hbars">
+          <p class="label reveal" style="--d:.3s">Images available per class</p>
+          <div class="hbar reveal" style="--d:.35s"><span class="nm">Car</span><span class="track"><span class="fill grow" style="width:680px"></span><span class="val">260,518</span></span></div>
+          <div class="hbar reveal" style="--d:.42s"><span class="nm">Pickup truck</span><span class="track"><span class="fill grow" style="width:133px"></span><span class="val">50,906</span></span></div>
+          <div class="hbar reveal" style="--d:.49s"><span class="nm">Large truck</span><span class="track"><span class="fill grow" style="width:40px"></span><span class="val">15,466</span></span></div>
+          <div class="hbar reveal" style="--d:.56s"><span class="nm">Bus</span><span class="track"><span class="fill grow" style="width:27px"></span><span class="val">10,316</span></span></div>
+          <div class="hbar reveal" style="--d:.63s"><span class="nm">Van</span><span class="track"><span class="fill grow" style="width:25px"></span><span class="val">9,679</span></span></div>
+          <div class="hbar hot reveal" style="--d:.7s"><span class="nm">Motorcycle</span><span class="track"><span class="fill grow" style="width:5px"></span><span class="val">1,982</span></span></div>
+          <div class="callout reveal" style="--d:.9s; margin-top:18px; margin-left:254px"><p class="lead" style="color:var(--paint)"><em>131 cars</em> for every motorcycle</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Z. Luo et al., “MIO-TCD: A New Benchmark Dataset for Vehicle Classification and Localization,” IEEE Trans. Image Processing, 2018 · CC BY-NC-SA 4.0</span><span class="bayno"></span></div>
+  <aside class="notes">I used the public MIO-TCD dataset: almost 650,000 labeled vehicle crops from real traffic cameras, at low resolution, from every angle, day and night, which is close to what a parking camera sees. The classes are very unbalanced: 131 cars for every motorcycle. The license is non-commercial with attribution, which fits a course project.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 5 — Q1 PREPARATION
+     ========================================================= -->
+<section class="slide" data-title="Preparation">
+  <div class="sign"><span>Level 1 · Q1 · Preparing the data</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">From 648,959 to <em>57,977</em> images</h2>
+    <div class="body">
+      <div class="steps">
+        <div class="step reveal" style="--d:.2s"><span class="n">01</span><span class="t">Cap</span><p class="txt">At most 12,000 images per class, so cars don’t swamp the rest.</p></div>
+        <div class="step reveal" style="--d:.32s"><span class="n">02</span><span class="t">Split</span><p class="txt">Stratified 80 / 10 / 10 with a fixed seed (488).</p></div>
+        <div class="step reveal" style="--d:.44s"><span class="n">03</span><span class="t">Resize</span><p class="txt">Pad to a square with gray, then 128 × 128 pixels.</p></div>
+        <div class="step reveal" style="--d:.56s"><span class="n">04</span><span class="t">Augment</span><p class="txt">On the GPU: flip, shift, zoom, brightness, contrast.</p></div>
+      </div>
+      <div class="splitbar fadein" style="--d:.7s">
+        <div class="sb-train"><span class="nm">Train</span><span class="ct">46,385 images · 80%</span></div>
+        <div class="sb-val"><span class="nm">Val</span><span class="ct">5,796</span></div>
+        <div class="sb-test"><span class="nm">Test</span><span class="ct">5,796</span></div>
+      </div>
+      <p class="txt reveal" style="--d:.9s; margin-top:30px">Validation picks the model. The test set is opened <em>once</em>, at the very end. Motorcycles are still scarce: 1,586 training images (3.4%).</p>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Median crop is 144 × 102 px · cached as arrays in 18 seconds</span><span class="bayno"></span></div>
+  <aside class="notes">Four preparation steps. I cap each class at 12,000 images, which leaves about 58,000. I split them 80/10/10, stratified, with a fixed seed. I pad each crop to a square so trucks aren’t squashed, and resize to 128 by 128. Augmentation runs on the GPU each batch. I choose models on validation only; the test set is used once, at the end.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 6 — Q2 THREE MODELS
+     ========================================================= -->
+<section class="slide" data-title="Models">
+  <div class="sign"><span>Level 2 · Q2 · The architecture</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Three <em>architectures</em></h2>
+    <div class="body">
+      <div class="models">
+        <div class="model reveal" style="--d:.2s"><span class="label">Baseline · from scratch</span><span class="nm">Small CNN</span><span class="params">2.3M</span><span class="label">parameters</span><p class="txt">Four conv–ReLU–pool blocks and two fully connected layers. Built by hand.</p></div>
+        <div class="model final reveal" style="--d:.35s"><span class="pill">Final model</span><span class="nm">ResNet-18</span><span class="params">11.2M</span><span class="label">parameters</span><p class="txt">18 layers with skip connections. ImageNet weights, every layer fine-tuned.</p></div>
+        <div class="model reveal" style="--d:.5s"><span class="label">Edge option</span><span class="nm">MobileNetV3</span><span class="params">4.2M</span><span class="label">parameters</span><p class="txt">Depthwise-separable convolutions, built for phones. ImageNet weights, fine-tuned.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Controls: ResNet-18 trained from scratch, and ResNet-18 with a frozen backbone (only the last layer trained)</span><span class="bayno"></span></div>
+  <aside class="notes">Question 2: the architecture. I compared three CNNs: a small network I built from scratch as the baseline; ResNet-18 starting from ImageNet weights with a new 6-class head, fine-tuned end to end; and MobileNetV3, which is built for phones and edge devices. I also ran two controls on ResNet-18: from scratch, and with the backbone frozen.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 7 — Q2 BASELINE LAYERS
+     ========================================================= -->
+<section class="slide" data-title="Baseline">
+  <div class="sign"><span>Level 2 · Q2 · The baseline</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">The baseline, <em>layer by layer</em></h2>
+    <div class="body">
+      <div class="layers">
+        <div class="layer reveal" style="--d:.15s"><div class="blk b-in" style="width:200px;height:200px"></div><span class="ln">Input</span><span class="ls">128×128×3</span></div>
+        <div class="layer reveal" style="--d:.25s"><div class="blk b-conv" style="width:170px;height:170px"></div><span class="ln">Conv 32<br>+ pool</span><span class="ls">64×64×32</span></div>
+        <div class="layer reveal" style="--d:.35s"><div class="blk b-conv" style="width:140px;height:140px;opacity:.85"></div><span class="ln">Conv 64<br>+ pool</span><span class="ls">32×32×64</span></div>
+        <div class="layer reveal" style="--d:.45s"><div class="blk b-conv" style="width:110px;height:110px;opacity:.72"></div><span class="ln">Conv 128<br>+ pool</span><span class="ls">16×16×128</span></div>
+        <div class="layer reveal" style="--d:.55s"><div class="blk b-conv" style="width:80px;height:80px;opacity:.6"></div><span class="ln">Conv 128<br>+ pool</span><span class="ls">8×8×128</span></div>
+        <div class="layer reveal" style="--d:.65s"><div class="blk b-fc" style="width:44px;height:230px"></div><span class="ln">FC 256</span><span class="ls">8,192 → 256</span></div>
+        <div class="layer reveal" style="--d:.75s"><div class="blk b-fc" style="width:44px;height:70px"></div><span class="ln">FC 6<br>softmax</span><span class="ls">6 classes</span></div>
+      </div>
+      <div class="stats3">
+        <div class="stat3 reveal" style="--d:.85s"><span class="v">2.3M</span><span class="txt">parameters, 84% in the first FC layer</span></div>
+        <div class="stat3 reveal" style="--d:.95s"><span class="v">2.6 min</span><span class="txt">to train 15 epochs (Adam, lr 0.001)</span></div>
+        <div class="stat3 hot reveal" style="--d:1.05s"><span class="v">0.898</span><span class="txt">validation accuracy: the number to beat</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Every conv is 3×3, padding 1, ReLU · every pool is 2×2 max-pooling</span><span class="bayno"></span></div>
+  <aside class="notes">The baseline in detail: four blocks of 3-by-3 convolution, ReLU and 2-by-2 max-pooling shrink the image from 128 to 8 pixels while the channels grow to 128. Then a 256-unit fully connected layer and a 6-way softmax. It trains in under 3 minutes and reaches 89.8% validation accuracy: the number to beat.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 8 — Q2 RESNET-18
+     ========================================================= -->
+<section class="slide" data-title="ResNet-18">
+  <div class="sign"><span>Level 2 · Q2 · The final model</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">The final model: <em>ResNet-18</em></h2>
+    <div class="body">
+      <div class="pipe reveal" style="--d:.2s">
+        <div class="pb"><span class="a">Input</span><span class="b">128×128×3</span></div><span class="pa">→</span>
+        <div class="pb"><span class="a">Stem</span><span class="b">conv 7×7, 64<br>+ max-pool</span></div><span class="pa">→</span>
+        <div class="pb stage18"><span class="a">Stage 1</span><span class="b">2 blocks · 64</span></div><span class="pa">→</span>
+        <div class="pb stage18"><span class="a">Stage 2</span><span class="b">2 blocks · 128</span></div><span class="pa">→</span>
+        <div class="pb stage18"><span class="a">Stage 3</span><span class="b">2 blocks · 256</span></div><span class="pa">→</span>
+        <div class="pb stage18"><span class="a">Stage 4</span><span class="b">2 blocks · 512</span></div><span class="pa">→</span>
+        <div class="pb"><span class="a">Avg pool</span><span class="b">512</span></div><span class="pa">→</span>
+        <div class="pb new"><span class="a">FC → 6</span><span class="b">new head</span></div>
+      </div>
+      <div class="brace reveal" style="--d:.35s">
+        <div style="width:1440px">ImageNet weights · every layer retrained on vehicles</div>
+        <div class="ny" style="width:206px; margin-left:34px">trained from zero</div>
+      </div>
+      <div class="lower">
+        <svg class="fadein" style="--d:.5s" width="760" height="330" viewBox="0 0 760 330" role="img" aria-label="Residual block: the input skips around two convolutions and is added to their output">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#EDEAE0"/></marker>
+          <marker id="ahy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#FFC820"/></marker></defs>
+          <text x="0" y="30" fill="#8E8B84" font-family="Barlow Condensed" font-weight="700" font-size="28" letter-spacing="2">ONE RESIDUAL BLOCK</text>
+          <text x="40" y="232" fill="#EDEAE0" font-family="Barlow Condensed" font-weight="800" font-size="40">x</text>
+          <line x1="70" y1="220" x2="118" y2="220" stroke="#EDEAE0" stroke-width="3" marker-end="url(#ah)"/>
+          <rect x="122" y="180" width="200" height="80" rx="8" fill="none" stroke="#EDEAE0" stroke-width="3"/>
+          <text x="222" y="214" text-anchor="middle" fill="#EDEAE0" font-family="Barlow Condensed" font-weight="800" font-size="30">CONV 3×3</text>
+          <text x="222" y="244" text-anchor="middle" fill="#8E8B84" font-family="Barlow" font-size="20">BN · ReLU</text>
+          <line x1="322" y1="220" x2="368" y2="220" stroke="#EDEAE0" stroke-width="3" marker-end="url(#ah)"/>
+          <rect x="372" y="180" width="200" height="80" rx="8" fill="none" stroke="#EDEAE0" stroke-width="3"/>
+          <text x="472" y="214" text-anchor="middle" fill="#EDEAE0" font-family="Barlow Condensed" font-weight="800" font-size="30">CONV 3×3</text>
+          <text x="472" y="244" text-anchor="middle" fill="#8E8B84" font-family="Barlow" font-size="20">BN</text>
+          <line x1="572" y1="220" x2="606" y2="220" stroke="#EDEAE0" stroke-width="3" marker-end="url(#ah)"/>
+          <circle cx="632" cy="220" r="24" fill="none" stroke="#FFC820" stroke-width="3"/>
+          <text x="632" y="232" text-anchor="middle" fill="#FFC820" font-family="Barlow Condensed" font-weight="800" font-size="36">+</text>
+          <line x1="656" y1="220" x2="694" y2="220" stroke="#EDEAE0" stroke-width="3" marker-end="url(#ah)"/>
+          <text x="700" y="229" fill="#8E8B84" font-family="Barlow" font-size="22">ReLU</text>
+          <path d="M90 220 L90 100 L632 100 L632 192" fill="none" stroke="#FFC820" stroke-width="3" stroke-dasharray="10 8" marker-end="url(#ahy)"/>
+          <text x="361" y="88" text-anchor="middle" fill="#FFC820" font-family="Barlow Condensed" font-weight="700" font-size="26" letter-spacing="1">SKIP CONNECTION: OUTPUT = F(x) + x</text>
+          <text x="0" y="312" fill="#CFCBC0" font-family="Barlow" font-size="24">The skip lets gradients flow straight back, so deep nets train well.</text>
+        </svg>
+        <div class="recipe reveal" style="--d:.6s">
+          <div><span class="k">Optimizer</span><span class="v">SGD, Nesterov momentum 0.9</span></div>
+          <div><span class="k">Learning rate</span><span class="v">0.01, 1-epoch warm-up, cosine decay</span></div>
+          <div><span class="k">Weight decay</span><span class="v">0.005 (found by tuning)</span></div>
+          <div><span class="k">Batch · epochs</span><span class="v">128 images · 15 epochs</span></div>
+          <div><span class="k">Loss</span><span class="v">cross-entropy over 6 classes</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">K. He et al., “Deep Residual Learning for Image Recognition,” CVPR 2016 · torchvision weights IMAGENET1K_V1</span><span class="bayno"></span></div>
+  <aside class="notes">The final model is ResNet-18. A 7-by-7 stem, then four stages of two residual blocks each, global average pooling, and my new 6-class layer. In each residual block the input skips around two convolutions and is added back, which lets gradients flow and makes deep networks trainable. All layers start from ImageNet weights and are retrained on vehicles. On the right is the training recipe; the weight decay value came from tuning, which I’ll show next.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 9 — Q3a TOOLS
+     ========================================================= -->
+<section class="slide" data-title="Tools">
+  <div class="sign"><span>Level 3 · Q3a · Language, tools, environment</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Trained on a <em>laptop GPU</em></h2>
+    <div class="body">
+      <div class="tools">
+        <div class="col" style="gap:22px">
+          <div class="gpu reveal" style="--d:.2s">RTX 4070</div>
+          <p class="lead reveal" style="--d:.3s; color:var(--paint)">Laptop GPU · 8 GB</p>
+          <p class="txt reveal" style="--d:.4s">Intel i9-14900HX · 32 GB RAM · Windows 11</p>
+          <div class="stats3 reveal" style="--d:.6s; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:40px">
+            <div class="stat3 hot"><span class="v" style="font-size:72px">30</span><span class="small">training runs</span></div>
+            <div class="stat3"><span class="v" style="font-size:72px">4 min</span><span class="small">per ResNet-18 run</span></div>
+            <div class="stat3"><span class="v" style="font-size:72px">2.4 h</span><span class="small">of training in total</span></div>
+          </div>
+        </div>
+        <div class="col" style="gap:26px">
+          <p class="label reveal" style="--d:.3s">Software</p>
+          <div class="chips reveal" style="--d:.4s">
+            <span class="chip y">Python 3.14</span><span class="chip y">PyTorch 2.14.1</span><span class="chip">torchvision 0.29.1</span><span class="chip">CUDA 13.0</span><span class="chip">NumPy</span><span class="chip">Pillow</span><span class="chip">scikit-learn</span><span class="chip">matplotlib</span><span class="chip">Git + GitHub</span>
+          </div>
+          <p class="label reveal" style="--d:.5s; margin-top:24px">Speed-ups</p>
+          <div class="chips reveal" style="--d:.6s">
+            <span class="chip">bf16 mixed precision</span><span class="chip">channels-last memory</span><span class="chip">uint8 image cache in RAM</span><span class="chip">augmentation on the GPU</span>
+          </div>
+          <p class="txt reveal" style="--d:.7s; margin-top:18px">Every run saves its settings, per-epoch log and metrics to the project’s GitHub repository.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">github.com/Khan-Doruk/cardetection</span><span class="bayno"></span></div>
+  <aside class="notes">Question 3, part a: tools. Everything is Python with PyTorch and torchvision on CUDA, plus NumPy, Pillow, scikit-learn for metrics and matplotlib for figures. I trained on my laptop’s RTX 4070. Mixed precision, channels-last memory, caching images in RAM and doing augmentation on the GPU brought a ResNet-18 run down to about 4 minutes, so I could afford 30 runs, about 2.4 hours of training. Every run is logged to GitHub.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 10 — Q3b ARCHITECTURE RESULTS
+     ========================================================= -->
+<section class="slide" data-title="Architectures">
+  <div class="sign"><span>Level 3 · Q3b · Comparing architectures</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s"><em>Pretraining</em> wins, freezing fails</h2>
+    <div class="body">
+      <div class="vchart">
+        <div class="axis fadein" style="--d:.2s">
+          <i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:100%"></i>
+          <span style="left:0">0.60</span><span style="left:25%">0.70</span><span style="left:50%">0.80</span><span style="left:75%">0.90</span><span style="left:100%">1.00</span>
+        </div>
+        <div class="vrow reveal" style="--d:.25s"><div class="nm"><span class="a">Small CNN</span><span class="b">baseline, from scratch</span></div><div class="tr"><span class="fill grow" style="width:770px;--d:.35s"></span></div><span class="v">0.908</span></div>
+        <div class="vrow reveal" style="--d:.35s"><div class="nm"><span class="a">ResNet-18</span><span class="b">from scratch</span></div><div class="tr"><span class="fill grow" style="width:802px;--d:.45s"></span></div><span class="v">0.921</span></div>
+        <div class="vrow reveal" style="--d:.45s"><div class="nm"><span class="a">ResNet-18</span><span class="b">ImageNet, fine-tuned</span></div><div class="tr"><span class="fill y grow" style="width:852px;--d:.55s"></span></div><span class="v" style="color:var(--yellow)">0.941</span></div>
+        <div class="vrow reveal" style="--d:.55s"><div class="nm"><span class="a">ResNet-18</span><span class="b">ImageNet, frozen</span></div><div class="tr"><span class="fill n grow" style="width:150px;--d:.65s"></span></div><span class="v" style="color:var(--neg)">0.660</span></div>
+        <div class="vrow reveal" style="--d:.65s"><div class="nm"><span class="a">MobileNetV3</span><span class="b">ImageNet, fine-tuned</span></div><div class="tr"><span class="fill y grow" style="width:870px;--d:.75s"></span></div><span class="v" style="color:var(--yellow)">0.948</span></div>
+        <div style="height:40px"></div>
+      </div>
+      <div class="row reveal" style="--d:.9s; gap:80px; margin-top:26px">
+        <div class="callout"><p class="lead" style="color:var(--paint)"><em>+2.0 points</em> from ImageNet weights, same network</p></div>
+        <div class="callout" style="border-color:var(--neg)"><p class="lead" style="color:var(--paint)">Frozen features: <span style="color:var(--neg)">0.660</span>, the network must adapt</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Validation macro-F1 (mean F1 over the 6 classes) · axis starts at 0.60</span><span class="bayno"></span></div>
+  <aside class="notes">Question 3, part b: tuning results, starting with architecture. These are validation macro-F1 scores. Pretraining helps: the same ResNet-18 gains 2 points from ImageNet weights. But freezing the backbone and training only the last layer fails at 0.66, so ImageNet features alone don’t separate these vehicle types; the whole network has to adapt. MobileNetV3 scored highest, but each run took 8 minutes instead of 3.5, so I tuned ResNet-18.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 11 — Q3b ONE-CHANGE TUNING
+     ========================================================= -->
+<section class="slide" data-title="Tuning">
+  <div class="sign"><span>Level 3 · Q3b · Hyperparameter tuning</span><span class="arrow">→</span></div>
+  <div class="frame" style="gap:30px">
+    <h2 class="h reveal" style="--d:.1s">17 one-change <em>experiments</em></h2>
+    <div class="body">
+      <div class="dchart fadein" style="--d:.2s">
+        <div class="dband"></div><div class="dzero"></div>
+        <div class="drow best"><span class="nm">Weight decay 0.0005 → 0.005</span><span class="tr"><span class="bar up" style="left:655px;width:205px"></span></span><span class="v">+1.00 → 0.951</span></div>
+        <div class="drow"><span class="nm">Learning rate 0.01 → 0.03</span><span class="tr"><span class="bar up" style="left:655px;width:143px"></span></span><span class="v">+0.70 → 0.948</span></div>
+        <div class="drow"><span class="nm">Batch size 128 → 64</span><span class="tr"><span class="bar up" style="left:655px;width:125px"></span></span><span class="v">+0.61 → 0.947</span></div>
+        <div class="drow"><span class="nm">Class-weighted loss</span><span class="tr"><span class="bar up" style="left:655px;width:53px"></span></span><span class="v">+0.26 → 0.943</span></div>
+        <div class="drow"><span class="nm">Dropout 0.3</span><span class="tr"><span class="bar up" style="left:655px;width:43px"></span></span><span class="v">+0.21 → 0.943</span></div>
+        <div class="drow"><span class="nm">No augmentation</span><span class="tr"><span class="bar up" style="left:655px;width:27px"></span></span><span class="v">+0.13 → 0.942</span></div>
+        <div class="drow"><span class="nm">Dropout 0.5</span><span class="tr"><span class="bar up" style="left:655px;width:12px"></span></span><span class="v">+0.06 → 0.941</span></div>
+        <div class="drow"><span class="nm">Oversample rare classes</span><span class="tr"><span class="bar up" style="left:655px;width:3px"></span></span><span class="v">+0.01 → 0.941</span></div>
+        <div class="drow"><span class="nm">Weight decay → 0</span><span class="tr"><span class="bar dn" style="left:647px;width:8px"></span></span><span class="v">−0.04 → 0.940</span></div>
+        <div class="drow"><span class="nm">AdamW, lr 0.0001, wd 0.05</span><span class="tr"><span class="bar dn" style="left:626px;width:29px"></span></span><span class="v">−0.14 → 0.939</span></div>
+        <div class="drow"><span class="nm">Adam, lr 0.0001</span><span class="tr"><span class="bar dn" style="left:612px;width:43px"></span></span><span class="v">−0.21 → 0.939</span></div>
+        <div class="drow"><span class="nm">Input 96 px</span><span class="tr"><span class="bar dn" style="left:581px;width:74px"></span></span><span class="v">−0.36 → 0.937</span></div>
+        <div class="drow"><span class="nm">Batch size 256</span><span class="tr"><span class="bar dn" style="left:559px;width:96px"></span></span><span class="v">−0.47 → 0.936</span></div>
+        <div class="drow"><span class="nm">Input 64 px</span><span class="tr"><span class="bar dn" style="left:455px;width:200px"></span></span><span class="v">−0.98 → 0.931</span></div>
+        <div class="drow"><span class="nm">No learning-rate schedule</span><span class="tr"><span class="bar dn" style="left:434px;width:221px"></span></span><span class="v">−1.08 → 0.930</span></div>
+        <div class="drow"><span class="nm">Learning rate 0.003</span><span class="tr"><span class="bar dn" style="left:428px;width:227px"></span></span><span class="v">−1.11 → 0.930</span></div>
+        <div class="drow"><span class="nm">Learning rate 0.001</span><span class="tr"><span class="bar dn" style="left:19px;width:636px"></span></span><span class="v">−3.11 → 0.910</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Change in validation macro-F1 vs. the fine-tuned ResNet-18 (0.941), in points · shaded band ±0.3 = spread between random seeds</span><span class="bayno"></span></div>
+  <aside class="notes">Then I changed one setting at a time from the fine-tuned ResNet-18, 17 runs. Bars show the change in validation macro-F1 in points; the shaded band is about how much results move between random seeds, so anything inside it is noise. Ten times more weight decay was the biggest win, plus one point. A higher learning rate and smaller batches also helped. Too low a learning rate, no schedule and smaller images hurt. Class weighting and oversampling did nothing: motorcycle recall was already 96 to 99 percent.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 12 — Q3b COMBINATION LESSON
+     ========================================================= -->
+<section class="slide" data-title="Combination">
+  <div class="sign"><span>Level 3 · Q3b · Combining changes</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Combining two winners <em>backfired</em></h2>
+    <div class="body">
+      <div class="mathrows">
+        <div class="mrow hdr reveal" style="--d:.2s"><span></span><span>Learning rate</span><span></span><span>Weight decay</span><span></span><span style="text-align:right">Pull toward 0 per step</span><span style="text-align:right">Val macro-F1</span></div>
+        <div class="mrow reveal" style="--d:.3s"><span class="k">Starting point</span><span class="n">0.01</span><span class="o">×</span><span class="n">0.0005</span><span class="o">=</span><span class="n" style="text-align:right">0.000005</span><span class="r">0.941</span></div>
+        <div class="mrow best reveal" style="--d:.45s"><span class="k" style="color:var(--yellow)">Best single change</span><span class="n" style="color:var(--paint)">0.01</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n" style="text-align:right">0.00005</span><span class="r">0.951</span></div>
+        <div class="mrow bad reveal" style="--d:.6s"><span class="k" style="color:var(--neg)">Both winners</span><span class="n">0.03</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n res" style="text-align:right">0.00015</span><span class="r">0.941</span></div>
+      </div>
+      <div class="row reveal" style="--d:.8s; gap:80px; margin-top:44px">
+        <div class="callout" style="flex:1"><p class="lead" style="color:var(--paint)">With SGD, weight decay shrinks every weight by <em>lr × wd</em> each step. Tripling lr also tripled the regularization.</p></div>
+        <div class="callout" style="flex:1; border-color:var(--paint)"><p class="lead">Lesson: settings interact. Tune them together and confirm with repeated seeds.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Other combinations: + batch 64 → 0.933 · 30 epochs → 0.942 · MobileNetV3 with wd 0.05 → 0.950</span><span class="bayno"></span></div>
+  <aside class="notes">Next I combined the two best changes, the higher learning rate and the higher weight decay, expecting a better model. It got worse, back to 0.941. The reason: with SGD, weight decay pulls each weight toward zero by learning rate times weight decay each step. The best run used 0.00005; the combination used three times that, so it was over-regularized. The lesson is that hyperparameters interact, so I tuned them together and checked with repeated seeds.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 13 — Q3b SEEDS AND SPEED
+     ========================================================= -->
+<section class="slide" data-title="Choice">
+  <div class="sign"><span>Level 3 · Q3b · Choosing the model</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Same accuracy, the <em>faster</em> one wins</h2>
+    <div class="body">
+      <div class="two">
+        <div class="reveal" style="--d:.2s">
+          <p class="label">Accuracy · 3 random seeds each · val macro-F1</p>
+          <div class="mname"><span class="a">ResNet-18</span><span class="b" style="color:var(--yellow)">0.950 <span class="small">± 0.001</span></span></div>
+          <div class="strip"><span class="mean" style="left:375px"></span><span class="dot y" style="left:495px"></span><span class="dot y" style="left:330px"></span><span class="dot y" style="left:503px"></span></div>
+          <div class="mname"><span class="a">MobileNetV3</span><span class="b">0.949 <span class="small">± 0.003</span></span></div>
+          <div class="strip"><span class="mean" style="left:310px"></span><span class="dot" style="left:412px"></span><span class="dot" style="left:480px"></span><span class="dot" style="left:120px"></span></div>
+          <div class="ticks"><span style="left:0">0.944</span><span style="left:150px">0.946</span><span style="left:300px">0.948</span><span style="left:450px">0.950</span><span style="left:600px">0.952</span></div>
+          <p class="lead" style="margin-top:30px; color:var(--paint)">A tie: the gap is smaller than the seed-to-seed spread.</p>
+        </div>
+        <div class="reveal" style="--d:.4s">
+          <p class="label">Speed · ResNet-18 (yellow) vs. MobileNetV3</p>
+          <p class="txt" style="margin-top:26px; color:var(--paint)">GPU, one image</p>
+          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:208px"></span><span class="v">3.5 ms</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">8.4 ms</span></div></div>
+          <p class="txt" style="margin-top:22px; color:var(--paint)">CPU, one image</p>
+          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:328px"></span><span class="v">8.2 ms</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">12.5 ms</span></div></div>
+          <p class="txt" style="margin-top:22px; color:var(--paint)">One training run</p>
+          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:201px"></span><span class="v">4.1 min</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">10.2 min</span></div></div>
+        </div>
+      </div>
+      <div class="verdict pop" style="--d:.9s; position:absolute; left:0; bottom:10px">Pick: ResNet-18 <span>→</span></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Speed measured on an idle RTX 4070 Laptop GPU and i9-14900HX, 128×128 input</span><span class="bayno"></span></div>
+  <aside class="notes">To choose between the two best setups I repeated each with three random seeds. ResNet-18 averages 0.950 and MobileNetV3 0.949: the difference is smaller than the spread between seeds, so it’s a tie. On speed it isn’t a tie: ResNet-18 is 2.4 times faster per image on the GPU, faster on the CPU, and trains in less than half the time. So the final model is ResNet-18.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 14 — Q3b TEST RESULTS
+     ========================================================= -->
+<section class="slide" data-title="Test">
+  <div class="sign"><span>Level 3 · Q3b · Final test</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">The test set, <em>used once</em></h2>
+    <div class="body">
+      <div class="test-top">
+        <div class="reveal" style="--d:.2s"><div class="huge">94.7%</div><p class="lead" style="margin-top:22px; color:var(--paint)">test accuracy <span class="small">± 0.2 over 3 seeds</span></p></div>
+        <div class="col reveal" style="--d:.4s; gap:20px">
+          <div class="row" style="gap:28px; align-items:baseline"><span class="big" style="font-size:120px; color:var(--paint)">0.953</span><span class="txt">macro-F1 ± 0.002</span></div>
+          <p class="txt">5,796 images never used for training or tuning. Baseline small CNN: 0.898 accuracy on validation.</p>
+        </div>
+      </div>
+      <p class="label reveal" style="--d:.5s; margin-top:44px">Recall per class: share of each class found</p>
+      <div class="bays test-bays">
+        <div class="bay" style="--d:.55s"><span class="rc">92.5</span><span class="name">Car</span></div>
+        <div class="bay" style="--d:.65s"><span class="rc">94.6</span><span class="name">Pickup truck</span></div>
+        <div class="bay low" style="--d:.75s"><span class="rc">90.7</span><span class="name">Van</span></div>
+        <div class="bay top" style="--d:.85s"><span class="rc">97.0</span><span class="name">Large truck</span></div>
+        <div class="bay top" style="--d:.95s"><span class="rc">97.8</span><span class="name">Bus</span></div>
+        <div class="bay top" style="--d:1.05s"><span class="rc">98.1</span><span class="name">Motorcycle</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Recall in %, 3 seeds pooled (17,388 test predictions) · lowest: van</span><span class="bayno"></span></div>
+  <aside class="notes">Only now did I open the test set, once, for the final setup with three seeds: 94.7% accuracy and macro-F1 0.953, up from 89.8% for the baseline. Per class, large trucks, buses and motorcycles are found 97 to 98% of the time, which matters for routing. Cars, pickups and especially vans are harder, about 91 to 95%.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 15 — Q3b ERRORS
+     ========================================================= -->
+<section class="slide" data-title="Errors">
+  <div class="sign"><span>Level 3 · Q3b · Error analysis</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Where it goes <em>wrong</em></h2>
+    <div class="body">
+      <div class="conf reveal" style="--d:.2s">
+        <span class="chip y">Van → car 5.3%</span><span class="chip y">Car → pickup 4.9%</span><span class="chip">Pickup → car 3.8%</span><span class="chip">every other pair ≤ 2.1%</span>
+      </div>
+      <div class="mist">
+        <div class="mcard reveal" style="--d:.3s"><img src="assets/mistakes/m2.png" alt="White pickup truck labeled as a car"><p class="l"><b>Label</b>car</p><p class="l p"><b>Model</b>pickup 100%</p><p class="why">Label error: it is a pickup</p></div>
+        <div class="mcard reveal" style="--d:.4s"><img src="assets/mistakes/m9.png" alt="White utility van labeled as a large truck"><p class="l"><b>Label</b>large truck</p><p class="l p"><b>Model</b>van 100%</p><p class="why">Looks like a utility van</p></div>
+        <div class="mcard reveal" style="--d:.5s"><img src="assets/mistakes/m11.png" alt="Silver minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan: labeled both ways</p></div>
+        <div class="mcard reveal" style="--d:.6s"><img src="assets/mistakes/m6.png" alt="White minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan again</p></div>
+        <div class="mcard reveal" style="--d:.7s"><img src="assets/mistakes/m7.png" alt="Long vehicle seen from the side, labeled as a bus"><p class="l"><b>Label</b>bus</p><p class="l p"><b>Model</b>large truck 100%</p><p class="why">Long side view at 128 px</p></div>
+        <div class="mcard reveal" style="--d:.8s"><img src="assets/mistakes/m8.png" alt="Blurry crop labeled motorcycle that mostly shows a car"><p class="l"><b>Label</b>motorcycle</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Crop mostly shows a car</p></div>
+      </div>
+      <p class="lead reveal" style="--d:1s; margin-top:40px; color:var(--paint)">Several “mistakes” are label errors or look-alikes, so 94.7% likely <em>understates</em> the model a little.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="src">The model’s most confident wrong answers on the test set (one seed: 309 wrong of 5,796)</span><span class="bayno"></span></div>
+  <aside class="notes">Where does it go wrong? Mostly between cars, pickups and vans. These are the model’s most confident mistakes. The first is clearly a pickup labeled car: a label error. Minivans are labeled van in some images and car in others. Long buses and trucks look alike at 128 pixels. So some errors are the dataset’s, and the true accuracy is probably a bit higher than measured.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 16 — EXIT: ANSWERS AND NEXT STEPS
+     ========================================================= -->
+<section class="slide" data-title="Exit">
+  <div class="abs hazard grow" style="--d:0s"></div>
+  <div class="sign exit"><span>Exit · Summary</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Answers and <em>next steps</em></h2>
+    <div class="body">
+      <div class="answers">
+        <div class="col reveal" style="--d:.2s">
+          <div class="qa"><span class="q">Q1</span><p class="a">Name the type of each vehicle entering an NJIT lot, to route and count it.</p></div>
+          <div class="qa"><span class="q">Q2</span><p class="a">ImageNet-pretrained ResNet-18, fine-tuned end to end with a new 6-class head.</p></div>
+          <div class="qa"><span class="q">Q3</span><p class="a">PyTorch on a laptop RTX 4070, 30 runs. Test accuracy 94.7%, macro-F1 0.953. Weight decay was the biggest single gain.</p></div>
+        </div>
+        <div class="col reveal" style="--d:.4s">
+          <p class="label" style="margin-bottom:6px">Next</p>
+          <div class="next">
+            <div><span class="n">01</span><p class="t">Record video at NJIT lot entrances; crop vehicles with a detector (YOLO).</p></div>
+            <div><span class="n">02</span><p class="t">Blur plates and faces before anything is shared.</p></div>
+            <div><span class="n">03</span><p class="t">Measure the drop from traffic cameras to NJIT views; fine-tune on NJIT images.</p></div>
+            <div><span class="n">04</span><p class="t">Export to ONNX, run at the gate next to the plate reader.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src" style="font-family:'Barlow Condensed'; font-weight:800; font-size:40px; color:var(--yellow); text-transform:uppercase; letter-spacing:.04em">Thank you · Questions?</span><span class="bayno"></span></div>
+  <aside class="notes">To sum up: Q1, I classify each vehicle entering a lot into six types so it can be routed and counted. Q2, the final model is an ImageNet-pretrained ResNet-18 fine-tuned end to end. Q3, built in PyTorch on a laptop GPU over 30 runs, it reaches 94.7% test accuracy, and weight decay was the most valuable setting to tune. Next, I’ll test it on real NJIT entrance video, where the camera angle is different, fine-tune on that, and run it next to my teammate’s plate reader. Thank you, I’m happy to take questions.</aside>
+</section>
+
+<div class="progress" id="progress"></div>
+</div></div>
+
+<div id="editHot"></div><button id="editBtn" type="button">Edit</button>
+<div id="notesPanel"></div>
+
+<script>
+/* ============================================================
+   === STAGE SCALING: keep 16:9, scale the whole stage ===
+   ============================================================ */
+const stage = document.getElementById('stage');
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = 'scale(' + s + ')'; }
+addEventListener('resize', fit); fit();
+
+/* ============================================================
+   === NAVIGATION: keys, clicks, swipes, #hash ===
+   ============================================================ */
+const slides = [...document.querySelectorAll('.slide')];
+const total = slides.length;
+let cur = 0;
+slides.forEach((s, i) => { const b = s.querySelector('.bayno'); if (b) b.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0'); });
+function show(i) {
+  i = Math.max(0, Math.min(total - 1, i));
+  slides[cur].classList.remove('active');
+  cur = i;
+  slides[cur].classList.add('active');
+  document.getElementById('progress').style.width = ((cur + 1) / total * 100) + '%';
+  history.replaceState(null, '', '#' + (cur + 1));
+  const n = slides[cur].querySelector('.notes');
+  document.getElementById('notesPanel').textContent = (cur + 1) + ' / ' + total + ' — ' + (n ? n.textContent : '');
+}
+const start = parseInt(location.hash.slice(1), 10);
+show(Number.isFinite(start) ? start - 1 : 0);
+
+let editing = false;
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveHtml(); return; }
+  if (editing) { if (e.key === 'Escape') toggleEdit(); return; }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(total - 1);
+  else if (e.key.toLowerCase() === 'n') document.body.classList.toggle('show-notes');
+  else if (e.key.toLowerCase() === 'e') toggleEdit();
+  else if (e.key.toLowerCase() === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+});
+stage.addEventListener('click', e => { if (editing) return; (e.clientX > innerWidth / 2) ? show(cur + 1) : show(cur - 1); });
+let tx = null;
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => { if (tx === null || editing) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); tx = null; });
+
+/* ============================================================
+   === INLINE EDITING: E or the top-left button; Ctrl+S saves ===
+   ============================================================ */
+const EDITABLE = '.slide h1, .slide h2, .slide p, .slide .name, .slide .nm, .slide .v, .slide .chip, .slide .why, .slide .label, .slide .big, .slide .huge, .slide .rc, .slide .who, .slide .t, .slide .a, .slide .b';
+function toggleEdit() {
+  editing = !editing;
+  document.body.classList.toggle('editing', editing);
+  document.querySelectorAll(EDITABLE).forEach(el => { if (editing) el.setAttribute('contenteditable', 'true'); else el.removeAttribute('contenteditable'); });
+  document.getElementById('editBtn').textContent = editing ? 'Done · Ctrl+S saves' : 'Edit';
+}
+document.getElementById('editBtn').addEventListener('click', toggleEdit);
+function saveHtml() {
+  const doc = document.documentElement.cloneNode(true);
+  doc.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+  doc.querySelector('body').classList.remove('editing', 'show-notes');
+  doc.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('active', i === 0));
+  doc.querySelector('#stage').removeAttribute('style');
+  const blob = new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'index.html'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
