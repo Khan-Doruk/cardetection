@@ -63,7 +63,7 @@ Final model: **ResNet-18, ImageNet-pretrained, fine-tuned** (SGD lr 0.01, weight
 
 ## Presentation
 
-`presentation/index.html` (open in a browser) and `presentation/vehicle-type-recognition-slides.pdf`.
+`presentation/index.html` (open in a browser), `presentation/vehicle-type-recognition-slides.pdf` and `.pptx` (rebuilt by `python src/export_slides.py`).
 
 ## How to reproduce
 

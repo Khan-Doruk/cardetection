@@ -133,4 +133,4 @@ Test matches validation (0.950), so the tuning did not overfit the validation se
 - Slides 2–5 answer Q1 (problem, task, data, preparation), 6–8 answer Q2 (three architectures, baseline layers, ResNet-18), 9–15 answer Q3 (tools, architecture comparison, 17 one-change runs, the combination lesson, seeds and speed, test results, errors), 16 sums up.
 - Charts are drawn in HTML from the numbers above, not pasted figures.
 - `src/slide_assets.py` exports the vehicle crops shown on slides 3 and 15: clear validation examples per class (random picks from the final model's 300 most confident correct answers), and the model's most confident test mistakes (seed-1 run).
-- PDF: headless Chrome `--print-to-pdf` of `index.html` served over http (one 1920×1080 page per slide).
+- PDF and PowerPoint: `python src/export_slides.py` (headless Chrome). The .pptx has one full-slide picture per slide plus the speaker notes, so its text is not editable in PowerPoint; edit `index.html` and re-export.
