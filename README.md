@@ -12,17 +12,16 @@ Part of the Octopark smart-parking idea ([NJITSMARTCAMPUS](https://github.com/an
 
 ## Classes
 
-| Project class | MIO-TCD source classes |
-|---|---|
-| car | car |
-| pickup | pickup_truck |
-| van | work_van |
-| truck | single_unit_truck, articulated_truck |
-| bus | bus |
-| motorcycle | motorcycle |
-| bicycle | bicycle |
+| Project class | MIO-TCD source classes | Labeled images available |
+|---|---|---|
+| Car | car | 260,518 |
+| Pickup truck | pickup_truck | 50,906 |
+| Van | work_van | 9,679 |
+| Large truck | single_unit_truck + articulated_truck | 15,466 |
+| Bus | bus | 10,316 |
+| Motorcycle | motorcycle | 1,982 |
 
-MIO-TCD's pedestrian, non_motorized_vehicle and background classes are left out. The final list can still change; [LOG.md](LOG.md) records every decision.
+MIO-TCD's bicycle, pedestrian, non-motorized_vehicle and background classes are left out. [LOG.md](LOG.md) records every decision.
 
 ## Data
 
