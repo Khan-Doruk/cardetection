@@ -444,14 +444,14 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     <h2 class="h reveal" style="--d:.1s">Three <em>architectures</em></h2>
     <div class="body">
       <div class="models">
-        <div class="model reveal" style="--d:.2s"><span class="label">Baseline · from scratch</span><span class="nm">Small CNN</span><span class="params">2.3M</span><span class="label">parameters</span><p class="txt">Four conv–ReLU–pool blocks and two fully connected layers. Built by hand.</p></div>
-        <div class="model final reveal" style="--d:.35s"><span class="pill">Final model</span><span class="nm">ResNet-18</span><span class="params">11.2M</span><span class="label">parameters</span><p class="txt">18 layers with skip connections. ImageNet weights, every layer fine-tuned.</p></div>
-        <div class="model reveal" style="--d:.5s"><span class="label">Edge option</span><span class="nm">MobileNetV3</span><span class="params">4.2M</span><span class="label">parameters</span><p class="txt">Depthwise-separable convolutions, built for phones. ImageNet weights, fine-tuned.</p></div>
+        <div class="model reveal" style="--d:.2s"><span class="label">Baseline · my own design</span><span class="nm">Small CNN</span><span class="params">2.3M</span><span class="label">parameters</span><p class="txt">Four conv–ReLU–pool blocks and two fully connected layers. Starts from random weights.</p></div>
+        <div class="model final reveal" style="--d:.35s"><span class="pill">Final model</span><span class="nm">ResNet-18</span><span class="params">11.2M</span><span class="label">parameters</span><p class="txt">18 layers with skip connections. Starts from ImageNet weights; every layer fine-tuned.</p></div>
+        <div class="model reveal" style="--d:.5s"><span class="label">Edge option</span><span class="nm">MobileNetV3</span><span class="params">4.2M</span><span class="label">parameters</span><p class="txt">Depthwise-separable convolutions, built for phones. Starts from ImageNet weights; every layer fine-tuned.</p></div>
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Controls: ResNet-18 trained from scratch, and ResNet-18 with a frozen backbone (only the last layer trained)</span><span class="bayno"></span></div>
-  <aside class="notes">Question 2: the architecture. I compared three CNNs: a small network I built from scratch as the baseline; ResNet-18 starting from ImageNet weights with a new 6-class head, fine-tuned end to end; and MobileNetV3, which is built for phones and edge devices. I also ran two controls on ResNet-18: from scratch, and with the backbone frozen.</aside>
+  <div class="foot"><span class="src">Controls: ResNet-18 from random weights (from scratch), and ResNet-18 with a frozen backbone (only the last layer trained)</span><span class="bayno"></span></div>
+  <aside class="notes">Question 2: the architecture. I compared three CNNs: a small network I designed myself, trained from random weights, as the baseline; ResNet-18 starting from ImageNet weights with a new 6-class head, fine-tuned end to end; and MobileNetV3, which is built for phones and edge devices, also starting from ImageNet weights. I also ran two controls on ResNet-18: from random weights, and with the backbone frozen.</aside>
 </section>
 
 <!-- =========================================================

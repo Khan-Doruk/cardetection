@@ -32,7 +32,7 @@ from pptx.util import Emu, Pt
 REPO = Path(__file__).resolve().parent.parent
 PRES = REPO / "presentation"
 DECK = PRES / "index.html"
-OUT = PRES / "vehicle-type-recognition-slides.pptx"
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else PRES / "vehicle-type-recognition-slides.pptx"
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 TMP = Path(tempfile.mkdtemp(prefix="pptx_"))
 PNG = Path(sys.argv[1]) if len(sys.argv) > 1 else TMP / "png"
