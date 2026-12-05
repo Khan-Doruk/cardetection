@@ -274,14 +274,10 @@ em { font-style: normal; color: var(--yellow); }
 .mcard .why { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; text-transform: uppercase; color: var(--yellow); line-height: 1.05; }
 
 /* === SLIDE 16: EXIT === */
-.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 100px; }
-.qa { display: grid; grid-template-columns: 96px 1fr; gap: 20px; border-bottom: 2px solid var(--line); padding: 18px 0; align-items: baseline; }
-.qa .q { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 56px; color: var(--yellow); line-height: 1; }
-.qa .a { font-size: 30px; line-height: 1.35; color: var(--paint); }
-.next { display: flex; flex-direction: column; gap: 0; }
-.next div { display: grid; grid-template-columns: 70px 1fr; gap: 16px; border-bottom: 2px solid var(--line); padding: 18px 0; align-items: baseline; }
-.next .n { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; color: var(--dim); }
-.next .t { font-size: 30px; line-height: 1.35; color: var(--mist); }
+.answers { display: grid; grid-template-columns: 1fr; max-width: 1400px; }
+.qa { display: grid; grid-template-columns: 130px 1fr; gap: 24px; border-bottom: 2px solid var(--line); padding: 30px 0; align-items: baseline; }
+.qa .q { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 72px; color: var(--yellow); line-height: 1; }
+.qa .a { font-size: 38px; line-height: 1.35; color: var(--paint); }
 
 /* ============================================================
    === PRESENTER UI: notes panel, edit mode ===
@@ -329,7 +325,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     <div class="bay" style="--d:.9s"><span class="name">Bus</span></div>
     <div class="bay" style="--d:1s"><span class="name">Motorcycle</span></div>
   </div>
-  <aside class="notes">Hi, I’m Dorukhan Cakir. Our group’s Octopark idea is a smart-parking system for NJIT. A teammate reads license plates; my part recognizes what type of vehicle is entering a lot. In ten minutes I’ll answer the three project questions: the problem, the model architecture, and the results, including tools and tuning.</aside>
+  <aside class="notes">Hi, I’m Dorukhan Cakir. My project recognizes what type of vehicle is entering an NJIT parking lot. In ten minutes I’ll answer the three project questions: the problem, the model architecture, and the results, including tools and tuning.</aside>
 </section>
 
 <!-- =========================================================
@@ -346,13 +342,12 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
         <div class="route reveal" style="--d:.55s"><span class="who">Every vehicle</span><p class="what">Count live occupancy per lot, broken down by type.</p></div>
       </div>
       <div class="split-team reveal" style="--d:.75s; position:absolute; left:0; right:0; bottom:20px;">
-        <div><span class="label">Teammate</span><span class="lead">reads the license plate</span></div>
-        <div><span class="label" style="color:var(--yellow)">This project</span><span class="lead">names the vehicle type</span></div>
+        <div><span class="label" style="color:var(--yellow)">Goal</span><span class="lead">name each vehicle’s type automatically, from one camera image</span></div>
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Octopark · smart-parking concept for NJIT</span><span class="bayno"></span></div>
-  <aside class="notes">Question 1: what problem am I solving? At a parking entrance, knowing the vehicle type lets the system route it: motorcycles to motorcycle spaces, large trucks and buses away from decks with a height limit, and it gives occupancy by type. My teammate reads the plate; my model adds the type to the same entry.</aside>
+  <div class="foot"><span class="src">Six classes: car, pickup truck, van, large truck, bus, motorcycle</span><span class="bayno"></span></div>
+  <aside class="notes">Question 1: what problem am I solving? At a parking entrance, knowing the vehicle type lets the system route it: motorcycles to motorcycle spaces, large trucks and buses away from decks with a height limit, and it gives occupancy by type. Nobody can do this by hand at every gate, so the goal is to name the type automatically from one camera image.</aside>
 </section>
 
 <!-- =========================================================
@@ -658,7 +653,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
       <div class="mathrows">
         <div class="mrow hdr reveal" style="--d:.2s"><span></span><span>Learning rate</span><span></span><span>Weight decay</span><span></span><span style="text-align:right">Pull toward 0 per step</span><span style="text-align:right">Val macro-F1</span></div>
         <div class="mrow reveal" style="--d:.3s"><span class="k">Starting point</span><span class="n">0.01</span><span class="o">×</span><span class="n">0.0005</span><span class="o">=</span><span class="n" style="text-align:right">0.000005</span><span class="r">0.941</span></div>
-        <div class="mrow best reveal" style="--d:.45s"><span class="k" style="color:var(--yellow)">Best single change</span><span class="n" style="color:var(--paint)">0.01</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n" style="text-align:right">0.00005</span><span class="r">0.951</span></div>
+        <div class="mrow best reveal" style="--d:.45s"><span class="k" style="color:var(--yellow)">Best single<br>change</span><span class="n" style="color:var(--paint)">0.01</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n" style="text-align:right">0.00005</span><span class="r">0.951</span></div>
         <div class="mrow bad reveal" style="--d:.6s"><span class="k" style="color:var(--neg)">Both winners</span><span class="n">0.03</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n res" style="text-align:right">0.00015</span><span class="r">0.941</span></div>
       </div>
       <div class="row reveal" style="--d:.8s; gap:80px; margin-top:44px">
@@ -763,13 +758,13 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
 </section>
 
 <!-- =========================================================
-     SLIDE 16 — EXIT: ANSWERS AND NEXT STEPS
+     SLIDE 16 — EXIT: THE THREE ANSWERS
      ========================================================= -->
 <section class="slide" data-title="Exit">
   <div class="abs hazard grow" style="--d:0s"></div>
   <div class="sign exit"><span>Exit · Summary</span><span class="arrow">→</span></div>
   <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">Answers and <em>next steps</em></h2>
+    <h2 class="h reveal" style="--d:.1s">The three <em>answers</em></h2>
     <div class="body">
       <div class="answers">
         <div class="col reveal" style="--d:.2s">
@@ -777,20 +772,11 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
           <div class="qa"><span class="q">Q2</span><p class="a">ImageNet-pretrained ResNet-18, fine-tuned end to end with a new 6-class head.</p></div>
           <div class="qa"><span class="q">Q3</span><p class="a">PyTorch on a laptop RTX 4070, 30 runs. Test accuracy 94.7%, macro-F1 0.953. Weight decay was the biggest single gain.</p></div>
         </div>
-        <div class="col reveal" style="--d:.4s">
-          <p class="label" style="margin-bottom:6px">Next</p>
-          <div class="next">
-            <div><span class="n">01</span><p class="t">Record video at NJIT lot entrances; crop vehicles with a detector (YOLO).</p></div>
-            <div><span class="n">02</span><p class="t">Blur plates and faces before anything is shared.</p></div>
-            <div><span class="n">03</span><p class="t">Measure the drop from traffic cameras to NJIT views; fine-tune on NJIT images.</p></div>
-            <div><span class="n">04</span><p class="t">Export to ONNX, run at the gate next to the plate reader.</p></div>
-          </div>
-        </div>
       </div>
     </div>
   </div>
   <div class="foot"><span class="src" style="font-family:'Barlow Condensed'; font-weight:800; font-size:40px; color:var(--yellow); text-transform:uppercase; letter-spacing:.04em">Thank you · Questions?</span><span class="bayno"></span></div>
-  <aside class="notes">To sum up: Q1, I classify each vehicle entering a lot into six types so it can be routed and counted. Q2, the final model is an ImageNet-pretrained ResNet-18 fine-tuned end to end. Q3, built in PyTorch on a laptop GPU over 30 runs, it reaches 94.7% test accuracy, and weight decay was the most valuable setting to tune. Next, I’ll test it on real NJIT entrance video, where the camera angle is different, fine-tune on that, and run it next to my teammate’s plate reader. Thank you, I’m happy to take questions.</aside>
+  <aside class="notes">To sum up: Q1, I classify each vehicle entering a lot into six types so it can be routed and counted. Q2, the final model is an ImageNet-pretrained ResNet-18 fine-tuned end to end. Q3, built in PyTorch on a laptop GPU over 30 runs, it reaches 94.7% test accuracy, and weight decay was the most valuable setting to tune. Thank you, I’m happy to take questions.</aside>
 </section>
 
 <div class="progress" id="progress"></div>

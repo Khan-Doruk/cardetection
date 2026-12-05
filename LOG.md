@@ -133,4 +133,8 @@ Test matches validation (0.950), so the tuning did not overfit the validation se
 - Slides 2–5 answer Q1 (problem, task, data, preparation), 6–8 answer Q2 (three architectures, baseline layers, ResNet-18), 9–15 answer Q3 (tools, architecture comparison, 17 one-change runs, the combination lesson, seeds and speed, test results, errors), 16 sums up.
 - Charts are drawn in HTML from the numbers above, not pasted figures.
 - `src/slide_assets.py` exports the vehicle crops shown on slides 3 and 15: clear validation examples per class (random picks from the final model's 300 most confident correct answers), and the model's most confident test mistakes (seed-1 run).
-- PDF and PowerPoint: `python src/export_slides.py` (headless Chrome). The .pptx has one full-slide picture per slide plus the speaker notes, so its text is not editable in PowerPoint; edit `index.html` and re-export.
+- PDF: `python src/export_slides.py` (headless Chrome, static).
+- PowerPoint: `python src/export_pptx.py`. Headless Chrome lays out `index.html` and dumps every box, text run and animation; python-pptx rebuilds each slide from native shapes, text boxes and pictures; PowerPoint (COM) adds the entrance animations with the same order and delays as the HTML (all automatic, With Previous) and fade transitions. Text is editable, speaker notes included.
+  - Font: Bahnschrift / Bahnschrift Condensed, which ships with Windows (Barlow would need installing). Chrome ignores the width axis of the installed Bahnschrift, so the layout pass loads the font file as a web font and sets the axes directly; kerning off, as in PowerPoint (widths then agree within 1%).
+  - PowerPoint places the first baseline at 0.75 x the exact line spacing, CSS centres the line; text boxes are positioned from Chrome's measured baseline.
+- Content: removed the teammate/Octopark framing and the next-steps list; this deck is for the course only. Slide 16 is now just the three answers.
