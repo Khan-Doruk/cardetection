@@ -222,6 +222,12 @@ em { font-style: normal; color: var(--yellow); }
 .drow .dn { background: var(--neg); }
 .drow .v { font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 600; color: var(--mist); }
 .drow.best .nm, .drow.best .v { color: var(--yellow); font-weight: 600; }
+.dhdr { margin-bottom: 6px; }
+.dhdr .nm, .dhdr .v, .dhdr .lw, .dhdr .rb { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 22px; color: var(--dim); }
+.dhdr .lw { position: absolute; right: 262px; top: 5px; color: var(--neg); }
+.dhdr .rb { position: absolute; left: 668px; top: 5px; color: var(--yellow); }
+.dnote { position: absolute; left: 510px; top: 4px; width: 520px; font-size: 26px; line-height: 1.45; color: var(--mist); }
+.dnote b { color: var(--paint); font-weight: 600; }
 
 /* === SLIDE 12: COMBINATION === */
 .mathrows { display: flex; flex-direction: column; gap: 6px; }
@@ -425,7 +431,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Controls: ResNet-18 from random weights (from scratch), and ResNet-18 with a frozen backbone (only the last layer trained)</span><span class="bayno"></span></div>
+  <div class="foot"><span class="src">K. He et al., “Deep Residual Learning for Image Recognition,” CVPR 2016 · A. Howard et al., “Searching for MobileNetV3,” ICCV 2019 · both from torchvision</span><span class="bayno"></span></div>
   <aside class="notes">Question 2: the architecture. I compared three CNNs: a small network I designed myself, trained from random weights, as the baseline; ResNet-18 starting from ImageNet weights with a new 6-class head, fine-tuned end to end; and MobileNetV3, which is built for phones and edge devices, also starting from ImageNet weights. I also ran two controls on ResNet-18: from random weights, and with the backbone frozen.</aside>
 </section>
 
@@ -546,13 +552,13 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
         <div style="height:40px"></div>
       </div>
       <div class="row reveal" style="--d:.9s; gap:80px; margin-top:26px">
-        <div class="callout"><p class="lead" style="color:var(--paint)"><em>+2.0 points</em> from ImageNet weights, same network</p></div>
-        <div class="callout" style="border-color:var(--neg)"><p class="lead" style="color:var(--paint)">Frozen features: <span style="color:var(--neg)">0.660</span>, the network must adapt</p></div>
+        <div class="callout" style="flex:1"><p class="lead" style="color:var(--paint); font-size:34px"><em>Macro-F1</em>: compute F1 for each of the 6 classes, then average them, so motorcycles count as much as cars.</p></div>
+        <div class="callout" style="flex:1; border-color:var(--paint)"><p class="lead" style="color:var(--paint); font-size:34px"><em>F1</em> = 2PR / (P + R). P: share of the model’s picks that are right. R: share of the class it finds.</p></div>
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Validation macro-F1 · after tuning, 3 seeds each: ResNet-18 0.950 vs MobileNetV3 0.949, a tie, but ResNet-18 is 2.4× faster</span><span class="bayno"></span></div>
-  <aside class="notes">Question 3, part b: tuning results, starting with architecture. These are validation macro-F1 scores. Pretraining helps: the same ResNet-18 gains 2 points from ImageNet weights. But freezing the backbone and training only the last layer fails at 0.66, so ImageNet features alone don’t separate these vehicle types; the whole network has to adapt. MobileNetV3 scored highest here, but after tuning both, with three seeds each, they tie at 0.950 and 0.949, and ResNet-18 is 2.4 times faster per image, so ResNet-18 is the final model.</aside>
+  <div class="foot"><span class="src">Validation macro-F1, 0 to 1 · after tuning, 3 seeds each: ResNet-18 0.950 vs MobileNetV3 0.949, a tie, but ResNet-18 is 2.4× faster</span><span class="bayno"></span></div>
+  <aside class="notes">Question 3, part b: tuning results, starting with architecture. These are validation macro-F1 scores: F1 combines precision and recall for one class, and macro-F1 averages it over the six classes, so the rare motorcycles count as much as cars. Pretraining helps: the same ResNet-18 gains 2 points from ImageNet weights. But freezing the backbone and training only the last layer fails at 0.66, so ImageNet features alone don’t separate these vehicle types; the whole network has to adapt. MobileNetV3 scored highest here, but after tuning both, with three seeds each, they tie at 0.950 and 0.949, and ResNet-18 is 2.4 times faster per image, so ResNet-18 is the final model.</aside>
 </section>
 
 <!-- =========================================================
@@ -563,8 +569,10 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
   <div class="frame" style="gap:30px">
     <h2 class="h reveal" style="--d:.1s">17 one-change <em>experiments</em></h2>
     <div class="body">
+      <div class="drow dhdr reveal" style="--d:.15s"><span class="nm">Setting changed (one per run)</span><span class="tr"><span class="lw">← hurt</span><span class="rb">helped →</span></span><span class="v">Change → new score</span></div>
       <div class="dchart fadein" style="--d:.2s">
         <div class="dband"></div><div class="dzero"></div>
+        <div class="dnote reveal" style="--d:.4s"><b>Starting point:</b> ImageNet ResNet-18, fine-tuned, val macro-F1 <b>0.941</b>.<br>Each run changes <em>one</em> setting and keeps the rest.<br>Bar = change in macro-F1 points.<br>Inside the gray band = no real change (seed-to-seed noise).</div>
         <div class="drow best"><span class="nm">Weight decay 0.0005 → 0.005</span><span class="tr"><span class="bar up" style="left:655px;width:205px"></span></span><span class="v">+1.00 → 0.951</span></div>
         <div class="drow"><span class="nm">Learning rate 0.01 → 0.03</span><span class="tr"><span class="bar up" style="left:655px;width:143px"></span></span><span class="v">+0.70 → 0.948</span></div>
         <div class="drow"><span class="nm">Batch size 128 → 64</span><span class="tr"><span class="bar up" style="left:655px;width:125px"></span></span><span class="v">+0.61 → 0.947</span></div>
@@ -585,7 +593,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Change in validation macro-F1 vs. the fine-tuned ResNet-18 (0.941), in points · shaded band ±0.3 = spread between random seeds</span><span class="bayno"></span></div>
+  <div class="foot"><span class="src">All scores are validation macro-F1 · 1 point = 0.01 · gray band ±0.3 = spread between runs that differ only in random seed</span><span class="bayno"></span></div>
   <aside class="notes">Then I changed one setting at a time from the fine-tuned ResNet-18, 17 runs. Bars show the change in validation macro-F1 in points; the shaded band is about how much results move between random seeds, so anything inside it is noise. Ten times more weight decay was the biggest win, plus one point. A higher learning rate and smaller batches also helped. Too low a learning rate, no schedule and smaller images hurt. Class weighting and oversampling did nothing: motorcycle recall was already 96 to 99 percent. One lesson: combining the two best changes backfired, because with SGD the decay per step is learning rate times weight decay, so raising both over-regularized.</aside>
 </section>
 
@@ -616,11 +624,37 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     </div>
   </div>
   <div class="foot"><span class="src">Recall in %, 3 seeds pooled (17,388 test predictions) · lowest: van</span><span class="bayno"></span></div>
-  <aside class="notes">Only now did I open the test set, once, for the final setup with three seeds: 94.7% accuracy and macro-F1 0.953, up from 89.8% for the baseline. Per class, large trucks, buses and motorcycles are found 97 to 98% of the time, which matters for routing. Cars, pickups and especially vans are harder, about 91 to 95%. Most errors are between those three, and several are label errors, like minivans labeled van in some images and car in others.</aside>
+  <aside class="notes">Only now did I open the test set, once, for the final setup with three seeds: 94.7% accuracy and macro-F1 0.953, up from 89.8% for the baseline. Per class, large trucks, buses and motorcycles are found 97 to 98% of the time, which matters for routing. Cars, pickups and especially vans are harder, about 91 to 95%.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 11 — EXIT: THE THREE ANSWERS
+     SLIDE 11 — Q3b ERRORS
+     ========================================================= -->
+<section class="slide" data-title="Errors">
+  <div class="sign"><span>Level 3 · Q3b · Error analysis</span><span class="arrow">→</span></div>
+  <div class="frame">
+    <h2 class="h reveal" style="--d:.1s">Where it goes <em>wrong</em></h2>
+    <div class="body">
+      <div class="conf reveal" style="--d:.2s">
+        <span class="chip y">Van → car 5.3%</span><span class="chip y">Car → pickup 4.9%</span><span class="chip">Pickup → car 3.8%</span><span class="chip">every other pair ≤ 2.1%</span>
+      </div>
+      <div class="mist">
+        <div class="mcard reveal" style="--d:.3s"><img src="assets/mistakes/m2.png" alt="White pickup truck labeled as a car"><p class="l"><b>Label</b>car</p><p class="l p"><b>Model</b>pickup 100%</p><p class="why">Label error: it is a pickup</p></div>
+        <div class="mcard reveal" style="--d:.4s"><img src="assets/mistakes/m9.png" alt="White utility van labeled as a large truck"><p class="l"><b>Label</b>large truck</p><p class="l p"><b>Model</b>van 100%</p><p class="why">Looks like a utility van</p></div>
+        <div class="mcard reveal" style="--d:.5s"><img src="assets/mistakes/m11.png" alt="Silver minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan: labeled both ways</p></div>
+        <div class="mcard reveal" style="--d:.6s"><img src="assets/mistakes/m6.png" alt="White minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan again</p></div>
+        <div class="mcard reveal" style="--d:.7s"><img src="assets/mistakes/m7.png" alt="Long vehicle seen from the side, labeled as a bus"><p class="l"><b>Label</b>bus</p><p class="l p"><b>Model</b>large truck 100%</p><p class="why">Long side view at 128 px</p></div>
+        <div class="mcard reveal" style="--d:.8s"><img src="assets/mistakes/m8.png" alt="Blurry crop labeled motorcycle that mostly shows a car"><p class="l"><b>Label</b>motorcycle</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Crop mostly shows a car</p></div>
+      </div>
+      <p class="lead reveal" style="--d:1s; margin-top:40px; color:var(--paint)">Several “mistakes” are label errors or look-alikes, so 94.7% likely <em>understates</em> the model a little.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="src">The model’s most confident wrong answers on the test set (one seed: 309 wrong of 5,796)</span><span class="bayno"></span></div>
+  <aside class="notes">Where does it go wrong? Mostly between cars, pickups and vans. These are the model’s most confident mistakes. The first is clearly a pickup labeled car: a label error. Minivans are labeled van in some images and car in others. Long buses and trucks look alike at 128 pixels. So some errors are the dataset’s, and the true accuracy is probably a bit higher than measured.</aside>
+</section>
+
+<!-- =========================================================
+     SLIDE 12 — EXIT: THE THREE ANSWERS
      ========================================================= -->
 <section class="slide" data-title="Exit">
   <div class="abs hazard grow" style="--d:0s"></div>
