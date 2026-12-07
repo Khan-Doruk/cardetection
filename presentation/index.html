@@ -391,6 +391,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
         <div class="data-left">
           <div class="reveal" style="--d:.2s"><div class="big" style="font-size:150px">648,959</div><p class="lead" style="margin-top:12px">labeled vehicle crops from traffic cameras in Canada and the US</p></div>
           <p class="txt reveal" style="--d:.35s">11 classes in the dataset; I use 6. Large truck = single-unit + articulated truck. Bicycle, pedestrian and background are left out.</p>
+          <p class="txt reveal" style="--d:.45s; color:var(--paint)">Capped at 12,000 per class → <em>57,977</em> images, split 80 / 10 / 10 (stratified). Resized to 128 × 128.</p>
         </div>
         <div class="hbars">
           <p class="label reveal" style="--d:.3s">Images available per class</p>
@@ -406,37 +407,11 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     </div>
   </div>
   <div class="foot"><span class="src">Z. Luo et al., “MIO-TCD: A New Benchmark Dataset for Vehicle Classification and Localization,” IEEE Trans. Image Processing, 2018 · CC BY-NC-SA 4.0</span><span class="bayno"></span></div>
-  <aside class="notes">I used the public MIO-TCD dataset: almost 650,000 labeled vehicle crops from real traffic cameras, at low resolution, from every angle, day and night, which is close to what a parking camera sees. The classes are very unbalanced: 131 cars for every motorcycle. The license is non-commercial with attribution, which fits a course project.</aside>
+  <aside class="notes">I used the public MIO-TCD dataset: almost 650,000 labeled vehicle crops from real traffic cameras, at low resolution, from every angle, day and night, which is close to what a parking camera sees. The classes are very unbalanced: 131 cars for every motorcycle. I cap each class at 12,000 images, which leaves about 58,000, and split them 80/10/10, stratified. Validation picks the model; the test set is used once, at the end.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 5 — Q1 PREPARATION
-     ========================================================= -->
-<section class="slide" data-title="Preparation">
-  <div class="sign"><span>Level 1 · Q1 · Preparing the data</span><span class="arrow">→</span></div>
-  <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">From 648,959 to <em>57,977</em> images</h2>
-    <div class="body">
-      <div class="steps">
-        <div class="step reveal" style="--d:.2s"><span class="n">01</span><span class="t">Cap</span><p class="txt">At most 12,000 images per class, so cars don’t swamp the rest.</p></div>
-        <div class="step reveal" style="--d:.32s"><span class="n">02</span><span class="t">Split</span><p class="txt">Stratified 80 / 10 / 10 with a fixed seed (488).</p></div>
-        <div class="step reveal" style="--d:.44s"><span class="n">03</span><span class="t">Resize</span><p class="txt">Pad to a square with gray, then 128 × 128 pixels.</p></div>
-        <div class="step reveal" style="--d:.56s"><span class="n">04</span><span class="t">Augment</span><p class="txt">On the GPU: flip, shift, zoom, brightness, contrast.</p></div>
-      </div>
-      <div class="splitbar fadein" style="--d:.7s">
-        <div class="sb-train"><span class="nm">Train</span><span class="ct">46,385 images · 80%</span></div>
-        <div class="sb-val"><span class="nm">Val</span><span class="ct">5,796</span></div>
-        <div class="sb-test"><span class="nm">Test</span><span class="ct">5,796</span></div>
-      </div>
-      <p class="txt reveal" style="--d:.9s; margin-top:30px">Validation picks the model. The test set is opened <em>once</em>, at the very end. Motorcycles are still scarce: 1,586 training images (3.4%).</p>
-    </div>
-  </div>
-  <div class="foot"><span class="src">Median crop is 144 × 102 px · cached as arrays in 18 seconds</span><span class="bayno"></span></div>
-  <aside class="notes">Four preparation steps. I cap each class at 12,000 images, which leaves about 58,000. I split them 80/10/10, stratified, with a fixed seed. I pad each crop to a square so trucks aren’t squashed, and resize to 128 by 128. Augmentation runs on the GPU each batch. I choose models on validation only; the test set is used once, at the end.</aside>
-</section>
-
-<!-- =========================================================
-     SLIDE 6 — Q2 THREE MODELS
+     SLIDE 5 — Q2 THREE MODELS
      ========================================================= -->
 <section class="slide" data-title="Models">
   <div class="sign"><span>Level 2 · Q2 · The architecture</span><span class="arrow">→</span></div>
@@ -455,35 +430,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
 </section>
 
 <!-- =========================================================
-     SLIDE 7 — Q2 BASELINE LAYERS
-     ========================================================= -->
-<section class="slide" data-title="Baseline">
-  <div class="sign"><span>Level 2 · Q2 · The baseline</span><span class="arrow">→</span></div>
-  <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">The baseline, <em>layer by layer</em></h2>
-    <div class="body">
-      <div class="layers">
-        <div class="layer reveal" style="--d:.15s"><div class="blk b-in" style="width:200px;height:200px"></div><span class="ln">Input</span><span class="ls">128×128×3</span></div>
-        <div class="layer reveal" style="--d:.25s"><div class="blk b-conv" style="width:170px;height:170px"></div><span class="ln">Conv 32<br>+ pool</span><span class="ls">64×64×32</span></div>
-        <div class="layer reveal" style="--d:.35s"><div class="blk b-conv" style="width:140px;height:140px;opacity:.85"></div><span class="ln">Conv 64<br>+ pool</span><span class="ls">32×32×64</span></div>
-        <div class="layer reveal" style="--d:.45s"><div class="blk b-conv" style="width:110px;height:110px;opacity:.72"></div><span class="ln">Conv 128<br>+ pool</span><span class="ls">16×16×128</span></div>
-        <div class="layer reveal" style="--d:.55s"><div class="blk b-conv" style="width:80px;height:80px;opacity:.6"></div><span class="ln">Conv 128<br>+ pool</span><span class="ls">8×8×128</span></div>
-        <div class="layer reveal" style="--d:.65s"><div class="blk b-fc" style="width:44px;height:230px"></div><span class="ln">FC 256</span><span class="ls">8,192 → 256</span></div>
-        <div class="layer reveal" style="--d:.75s"><div class="blk b-fc" style="width:44px;height:70px"></div><span class="ln">FC 6<br>softmax</span><span class="ls">6 classes</span></div>
-      </div>
-      <div class="stats3">
-        <div class="stat3 reveal" style="--d:.85s"><span class="v">2.3M</span><span class="txt">parameters, 84% in the first FC layer</span></div>
-        <div class="stat3 reveal" style="--d:.95s"><span class="v">2.6 min</span><span class="txt">to train 15 epochs (Adam, lr 0.001)</span></div>
-        <div class="stat3 hot reveal" style="--d:1.05s"><span class="v">0.898</span><span class="txt">validation accuracy: the number to beat</span></div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span class="src">Every conv is 3×3, padding 1, ReLU · every pool is 2×2 max-pooling</span><span class="bayno"></span></div>
-  <aside class="notes">The baseline in detail: four blocks of 3-by-3 convolution, ReLU and 2-by-2 max-pooling shrink the image from 128 to 8 pixels while the channels grow to 128. Then a 256-unit fully connected layer and a 6-way softmax. It trains in under 3 minutes and reaches 89.8% validation accuracy: the number to beat.</aside>
-</section>
-
-<!-- =========================================================
-     SLIDE 8 — Q2 RESNET-18
+     SLIDE 6 — Q2 RESNET-18
      ========================================================= -->
 <section class="slide" data-title="ResNet-18">
   <div class="sign"><span>Level 2 · Q2 · The final model</span><span class="arrow">→</span></div>
@@ -538,11 +485,11 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     </div>
   </div>
   <div class="foot"><span class="src">K. He et al., “Deep Residual Learning for Image Recognition,” CVPR 2016 · torchvision weights IMAGENET1K_V1</span><span class="bayno"></span></div>
-  <aside class="notes">The final model is ResNet-18. A 7-by-7 stem, then four stages of two residual blocks each, global average pooling, and my new 6-class layer. In each residual block the input skips around two convolutions and is added back, which lets gradients flow and makes deep networks trainable. All layers start from ImageNet weights and are retrained on vehicles. On the right is the training recipe; the weight decay value came from tuning, which I’ll show next.</aside>
+  <aside class="notes">The final model is ResNet-18. A 7-by-7 stem, then four stages of two residual blocks each, global average pooling, and my new 6-class layer. In each residual block the input skips around two convolutions and is added back, which lets gradients flow and makes deep networks trainable. All layers start from ImageNet weights and are retrained on vehicles. On the right is the training recipe; the weight decay value came from tuning, which I’ll show shortly.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 9 — Q3a TOOLS
+     SLIDE 7 — Q3a TOOLS
      ========================================================= -->
 <section class="slide" data-title="Tools">
   <div class="sign"><span>Level 3 · Q3a · Language, tools, environment</span><span class="arrow">→</span></div>
@@ -579,7 +526,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
 </section>
 
 <!-- =========================================================
-     SLIDE 10 — Q3b ARCHITECTURE RESULTS
+     SLIDE 8 — Q3b ARCHITECTURE RESULTS
      ========================================================= -->
 <section class="slide" data-title="Architectures">
   <div class="sign"><span>Level 3 · Q3b · Comparing architectures</span><span class="arrow">→</span></div>
@@ -604,12 +551,12 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
       </div>
     </div>
   </div>
-  <div class="foot"><span class="src">Validation macro-F1 (mean F1 over the 6 classes) · axis starts at 0.60</span><span class="bayno"></span></div>
-  <aside class="notes">Question 3, part b: tuning results, starting with architecture. These are validation macro-F1 scores. Pretraining helps: the same ResNet-18 gains 2 points from ImageNet weights. But freezing the backbone and training only the last layer fails at 0.66, so ImageNet features alone don’t separate these vehicle types; the whole network has to adapt. MobileNetV3 scored highest, but each run took 8 minutes instead of 3.5, so I tuned ResNet-18.</aside>
+  <div class="foot"><span class="src">Validation macro-F1 · after tuning, 3 seeds each: ResNet-18 0.950 vs MobileNetV3 0.949, a tie, but ResNet-18 is 2.4× faster</span><span class="bayno"></span></div>
+  <aside class="notes">Question 3, part b: tuning results, starting with architecture. These are validation macro-F1 scores. Pretraining helps: the same ResNet-18 gains 2 points from ImageNet weights. But freezing the backbone and training only the last layer fails at 0.66, so ImageNet features alone don’t separate these vehicle types; the whole network has to adapt. MobileNetV3 scored highest here, but after tuning both, with three seeds each, they tie at 0.950 and 0.949, and ResNet-18 is 2.4 times faster per image, so ResNet-18 is the final model.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 11 — Q3b ONE-CHANGE TUNING
+     SLIDE 9 — Q3b ONE-CHANGE TUNING
      ========================================================= -->
 <section class="slide" data-title="Tuning">
   <div class="sign"><span>Level 3 · Q3b · Hyperparameter tuning</span><span class="arrow">→</span></div>
@@ -639,70 +586,11 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     </div>
   </div>
   <div class="foot"><span class="src">Change in validation macro-F1 vs. the fine-tuned ResNet-18 (0.941), in points · shaded band ±0.3 = spread between random seeds</span><span class="bayno"></span></div>
-  <aside class="notes">Then I changed one setting at a time from the fine-tuned ResNet-18, 17 runs. Bars show the change in validation macro-F1 in points; the shaded band is about how much results move between random seeds, so anything inside it is noise. Ten times more weight decay was the biggest win, plus one point. A higher learning rate and smaller batches also helped. Too low a learning rate, no schedule and smaller images hurt. Class weighting and oversampling did nothing: motorcycle recall was already 96 to 99 percent.</aside>
+  <aside class="notes">Then I changed one setting at a time from the fine-tuned ResNet-18, 17 runs. Bars show the change in validation macro-F1 in points; the shaded band is about how much results move between random seeds, so anything inside it is noise. Ten times more weight decay was the biggest win, plus one point. A higher learning rate and smaller batches also helped. Too low a learning rate, no schedule and smaller images hurt. Class weighting and oversampling did nothing: motorcycle recall was already 96 to 99 percent. One lesson: combining the two best changes backfired, because with SGD the decay per step is learning rate times weight decay, so raising both over-regularized.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 12 — Q3b COMBINATION LESSON
-     ========================================================= -->
-<section class="slide" data-title="Combination">
-  <div class="sign"><span>Level 3 · Q3b · Combining changes</span><span class="arrow">→</span></div>
-  <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">Combining two winners <em>backfired</em></h2>
-    <div class="body">
-      <div class="mathrows">
-        <div class="mrow hdr reveal" style="--d:.2s"><span></span><span>Learning rate</span><span></span><span>Weight decay</span><span></span><span style="text-align:right">Pull toward 0 per step</span><span style="text-align:right">Val macro-F1</span></div>
-        <div class="mrow reveal" style="--d:.3s"><span class="k">Starting point</span><span class="n">0.01</span><span class="o">×</span><span class="n">0.0005</span><span class="o">=</span><span class="n" style="text-align:right">0.000005</span><span class="r">0.941</span></div>
-        <div class="mrow best reveal" style="--d:.45s"><span class="k" style="color:var(--yellow)">Best single<br>change</span><span class="n" style="color:var(--paint)">0.01</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n" style="text-align:right">0.00005</span><span class="r">0.951</span></div>
-        <div class="mrow bad reveal" style="--d:.6s"><span class="k" style="color:var(--neg)">Both winners</span><span class="n">0.03</span><span class="o">×</span><span class="n">0.005</span><span class="o">=</span><span class="n res" style="text-align:right">0.00015</span><span class="r">0.941</span></div>
-      </div>
-      <div class="row reveal" style="--d:.8s; gap:80px; margin-top:44px">
-        <div class="callout" style="flex:1"><p class="lead" style="color:var(--paint)">With SGD, weight decay shrinks every weight by <em>lr × wd</em> each step. Tripling lr also tripled the regularization.</p></div>
-        <div class="callout" style="flex:1; border-color:var(--paint)"><p class="lead">Lesson: settings interact. Tune them together and confirm with repeated seeds.</p></div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span class="src">Other combinations: + batch 64 → 0.933 · 30 epochs → 0.942 · MobileNetV3 with wd 0.05 → 0.950</span><span class="bayno"></span></div>
-  <aside class="notes">Next I combined the two best changes, the higher learning rate and the higher weight decay, expecting a better model. It got worse, back to 0.941. The reason: with SGD, weight decay pulls each weight toward zero by learning rate times weight decay each step. The best run used 0.00005; the combination used three times that, so it was over-regularized. The lesson is that hyperparameters interact, so I tuned them together and checked with repeated seeds.</aside>
-</section>
-
-<!-- =========================================================
-     SLIDE 13 — Q3b SEEDS AND SPEED
-     ========================================================= -->
-<section class="slide" data-title="Choice">
-  <div class="sign"><span>Level 3 · Q3b · Choosing the model</span><span class="arrow">→</span></div>
-  <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">Same accuracy, the <em>faster</em> one wins</h2>
-    <div class="body">
-      <div class="two">
-        <div class="reveal" style="--d:.2s">
-          <p class="label">Accuracy · 3 random seeds each · val macro-F1</p>
-          <div class="mname"><span class="a">ResNet-18</span><span class="b" style="color:var(--yellow)">0.950 <span class="small">± 0.001</span></span></div>
-          <div class="strip"><span class="mean" style="left:375px"></span><span class="dot y" style="left:495px"></span><span class="dot y" style="left:330px"></span><span class="dot y" style="left:503px"></span></div>
-          <div class="mname"><span class="a">MobileNetV3</span><span class="b">0.949 <span class="small">± 0.003</span></span></div>
-          <div class="strip"><span class="mean" style="left:310px"></span><span class="dot" style="left:412px"></span><span class="dot" style="left:480px"></span><span class="dot" style="left:120px"></span></div>
-          <div class="ticks"><span style="left:0">0.944</span><span style="left:150px">0.946</span><span style="left:300px">0.948</span><span style="left:450px">0.950</span><span style="left:600px">0.952</span></div>
-          <p class="lead" style="margin-top:30px; color:var(--paint)">A tie: the gap is smaller than the seed-to-seed spread.</p>
-        </div>
-        <div class="reveal" style="--d:.4s">
-          <p class="label">Speed · ResNet-18 (yellow) vs. MobileNetV3</p>
-          <p class="txt" style="margin-top:26px; color:var(--paint)">GPU, one image</p>
-          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:208px"></span><span class="v">3.5 ms</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">8.4 ms</span></div></div>
-          <p class="txt" style="margin-top:22px; color:var(--paint)">CPU, one image</p>
-          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:328px"></span><span class="v">8.2 ms</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">12.5 ms</span></div></div>
-          <p class="txt" style="margin-top:22px; color:var(--paint)">One training run</p>
-          <div class="spd" style="grid-template-columns:1fr"><div class="tr"><span class="fill y grow" style="width:201px"></span><span class="v">4.1 min</span></div><div class="tr"><span class="fill grow" style="width:500px"></span><span class="v">10.2 min</span></div></div>
-        </div>
-      </div>
-      <div class="verdict pop" style="--d:.9s; position:absolute; left:0; bottom:10px">Pick: ResNet-18 <span>→</span></div>
-    </div>
-  </div>
-  <div class="foot"><span class="src">Speed measured on an idle RTX 4070 Laptop GPU and i9-14900HX, 128×128 input</span><span class="bayno"></span></div>
-  <aside class="notes">To choose between the two best setups I repeated each with three random seeds. ResNet-18 averages 0.950 and MobileNetV3 0.949: the difference is smaller than the spread between seeds, so it’s a tie. On speed it isn’t a tie: ResNet-18 is 2.4 times faster per image on the GPU, faster on the CPU, and trains in less than half the time. So the final model is ResNet-18.</aside>
-</section>
-
-<!-- =========================================================
-     SLIDE 14 — Q3b TEST RESULTS
+     SLIDE 10 — Q3b TEST RESULTS
      ========================================================= -->
 <section class="slide" data-title="Test">
   <div class="sign"><span>Level 3 · Q3b · Final test</span><span class="arrow">→</span></div>
@@ -728,37 +616,11 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,200,32,.55)
     </div>
   </div>
   <div class="foot"><span class="src">Recall in %, 3 seeds pooled (17,388 test predictions) · lowest: van</span><span class="bayno"></span></div>
-  <aside class="notes">Only now did I open the test set, once, for the final setup with three seeds: 94.7% accuracy and macro-F1 0.953, up from 89.8% for the baseline. Per class, large trucks, buses and motorcycles are found 97 to 98% of the time, which matters for routing. Cars, pickups and especially vans are harder, about 91 to 95%.</aside>
+  <aside class="notes">Only now did I open the test set, once, for the final setup with three seeds: 94.7% accuracy and macro-F1 0.953, up from 89.8% for the baseline. Per class, large trucks, buses and motorcycles are found 97 to 98% of the time, which matters for routing. Cars, pickups and especially vans are harder, about 91 to 95%. Most errors are between those three, and several are label errors, like minivans labeled van in some images and car in others.</aside>
 </section>
 
 <!-- =========================================================
-     SLIDE 15 — Q3b ERRORS
-     ========================================================= -->
-<section class="slide" data-title="Errors">
-  <div class="sign"><span>Level 3 · Q3b · Error analysis</span><span class="arrow">→</span></div>
-  <div class="frame">
-    <h2 class="h reveal" style="--d:.1s">Where it goes <em>wrong</em></h2>
-    <div class="body">
-      <div class="conf reveal" style="--d:.2s">
-        <span class="chip y">Van → car 5.3%</span><span class="chip y">Car → pickup 4.9%</span><span class="chip">Pickup → car 3.8%</span><span class="chip">every other pair ≤ 2.1%</span>
-      </div>
-      <div class="mist">
-        <div class="mcard reveal" style="--d:.3s"><img src="assets/mistakes/m2.png" alt="White pickup truck labeled as a car"><p class="l"><b>Label</b>car</p><p class="l p"><b>Model</b>pickup 100%</p><p class="why">Label error: it is a pickup</p></div>
-        <div class="mcard reveal" style="--d:.4s"><img src="assets/mistakes/m9.png" alt="White utility van labeled as a large truck"><p class="l"><b>Label</b>large truck</p><p class="l p"><b>Model</b>van 100%</p><p class="why">Looks like a utility van</p></div>
-        <div class="mcard reveal" style="--d:.5s"><img src="assets/mistakes/m11.png" alt="Silver minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan: labeled both ways</p></div>
-        <div class="mcard reveal" style="--d:.6s"><img src="assets/mistakes/m6.png" alt="White minivan labeled as a van"><p class="l"><b>Label</b>van</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Minivan again</p></div>
-        <div class="mcard reveal" style="--d:.7s"><img src="assets/mistakes/m7.png" alt="Long vehicle seen from the side, labeled as a bus"><p class="l"><b>Label</b>bus</p><p class="l p"><b>Model</b>large truck 100%</p><p class="why">Long side view at 128 px</p></div>
-        <div class="mcard reveal" style="--d:.8s"><img src="assets/mistakes/m8.png" alt="Blurry crop labeled motorcycle that mostly shows a car"><p class="l"><b>Label</b>motorcycle</p><p class="l p"><b>Model</b>car 100%</p><p class="why">Crop mostly shows a car</p></div>
-      </div>
-      <p class="lead reveal" style="--d:1s; margin-top:40px; color:var(--paint)">Several “mistakes” are label errors or look-alikes, so 94.7% likely <em>understates</em> the model a little.</p>
-    </div>
-  </div>
-  <div class="foot"><span class="src">The model’s most confident wrong answers on the test set (one seed: 309 wrong of 5,796)</span><span class="bayno"></span></div>
-  <aside class="notes">Where does it go wrong? Mostly between cars, pickups and vans. These are the model’s most confident mistakes. The first is clearly a pickup labeled car: a label error. Minivans are labeled van in some images and car in others. Long buses and trucks look alike at 128 pixels. So some errors are the dataset’s, and the true accuracy is probably a bit higher than measured.</aside>
-</section>
-
-<!-- =========================================================
-     SLIDE 16 — EXIT: THE THREE ANSWERS
+     SLIDE 11 — EXIT: THE THREE ANSWERS
      ========================================================= -->
 <section class="slide" data-title="Exit">
   <div class="abs hazard grow" style="--d:0s"></div>

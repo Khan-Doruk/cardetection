@@ -128,13 +128,14 @@ Test matches validation (0.950), so the tuning did not overfit the validation se
 
 ## 2026-12-04 — Presentation
 
-16-slide deck for the 10-minute talk in `presentation/`: open `index.html` in a browser (arrow keys or click to move, N for speaker notes, E to edit text, Ctrl+S to save edits, F for full screen). `vehicle-type-recognition-slides.pdf` is the same deck printed for Canvas.
+11-slide deck for the 10-minute talk in `presentation/`: open `index.html` in a browser (arrow keys or click to move, N for speaker notes, E to edit text, Ctrl+S to save edits, F for full screen). `vehicle-type-recognition-slides.pdf` is the same deck printed for Canvas.
 
-- Slides 2–5 answer Q1 (problem, task, data, preparation), 6–8 answer Q2 (three architectures, baseline layers, ResNet-18), 9–15 answer Q3 (tools, architecture comparison, 17 one-change runs, the combination lesson, seeds and speed, test results, errors), 16 sums up.
+- Slides 2–4 answer Q1 (problem, task, data), 5–6 answer Q2 (three architectures, ResNet-18), 7–10 answer Q3 (tools, architecture comparison, 17 one-change runs, test results), 11 sums up.
 - Charts are drawn in HTML from the numbers above, not pasted figures.
-- `src/slide_assets.py` exports the vehicle crops shown on slides 3 and 15: clear validation examples per class (random picks from the final model's 300 most confident correct answers), and the model's most confident test mistakes (seed-1 run).
+- `src/slide_assets.py` exports the vehicle crops shown on slide 3 (and the test mistakes, no longer on a slide): clear validation examples per class (random picks from the final model's 300 most confident correct answers), and the model's most confident test mistakes (seed-1 run).
 - PDF: `python src/export_slides.py` (headless Chrome, static).
 - PowerPoint: `python src/export_pptx.py`. Headless Chrome lays out `index.html` and dumps every box, text run and animation; python-pptx rebuilds each slide from native shapes, text boxes and pictures; PowerPoint (COM) adds the entrance animations with the same order and delays as the HTML (all automatic, With Previous) and fade transitions. Text is editable, speaker notes included.
   - Font: Bahnschrift / Bahnschrift Condensed, which ships with Windows (Barlow would need installing). Chrome ignores the width axis of the installed Bahnschrift, so the layout pass loads the font file as a web font and sets the axes directly; kerning off, as in PowerPoint (widths then agree within 1%).
   - PowerPoint places the first baseline at 0.75 x the exact line spacing, CSS centres the line; text boxes are positioned from Chrome's measured baseline.
 - Content: removed the teammate/Octopark framing and the next-steps list; this deck is for the course only. Slide 16 is now just the three answers.
+- Shortened 16 → 11 slides: dropped preparation, baseline layers, combination lesson, seeds/speed and errors. Their key points moved to the data slide (cap, split), the architecture slide footer (ResNet-18 vs MobileNetV3 tie, 2.4× faster) and speaker notes.
